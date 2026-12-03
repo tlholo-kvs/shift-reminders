@@ -5,7 +5,9 @@ import '../models/shift.dart';
 import '../models/shift_rule.dart';
 import '../models/manual_alarm.dart';
 import '../services/alarm_service.dart';
+import '../services/assistant_service.dart';
 import '../services/storage_service.dart';
+import 'voice_assistant_dialog.dart';
 import '../widgets/shift_tile.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -200,6 +202,159 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _saveManualAlarms() async {
     await widget.storageService.saveManualAlarms(_manualAlarms);
     await widget.alarmService.scheduleManualAlarms(_manualAlarms);
+  }
+
+  Future<void> _openVoiceAssistant() async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => VoiceAssistantDialog(
+        alarms: List<ManualAlarm>.unmodifiable(_manualAlarms),
+        onApply: _applyAssistantProposal,
+      ),
+    );
+  }
+
+  Future<void> _applyAssistantProposal(AssistantProposal proposal) async {
+    final nextAlarms = List<ManualAlarm>.from(_manualAlarms);
+    final now = DateTime.now();
+    switch (proposal.action) {
+      case 'create':
+        final label = proposal.label?.trim();
+        final hour = proposal.hour;
+        final minute = proposal.minute;
+        final weekdays = proposal.weekdays ?? <int>{};
+        if (label == null || label.isEmpty || label.length > 60) {
+          throw StateError('The alarm needs a label of 1–60 characters.');
+        }
+        if (hour == null || minute == null) {
+          throw StateError('The alarm needs a valid time.');
+        }
+        _validateTime(hour, minute);
+        _validateWeekdays(weekdays);
+        final scheduledDate = proposal.scheduledDate;
+        if (weekdays.isEmpty && scheduledDate == null) {
+          throw StateError('Choose a date for this one-time alarm.');
+        }
+        _validateFutureOccurrence(
+          weekdays,
+          scheduledDate,
+          hour!,
+          minute!,
+          now,
+        );
+        final toneId = proposal.toneId ?? AlarmTone.tones.first.id;
+        if (!AlarmTone.tones.any((tone) => tone.id == toneId)) {
+          throw StateError('The selected alarm sound is not available.');
+        }
+        nextAlarms.add(
+          ManualAlarm(
+            id: now.microsecondsSinceEpoch.toString(),
+            label: label,
+            time: TimeOfDay(hour: hour, minute: minute),
+            weekdays: weekdays,
+            scheduledDate: weekdays.isEmpty ? scheduledDate : null,
+            enabled: proposal.enabled ?? true,
+            toneId: toneId,
+          ),
+        );
+        break;
+      case 'update':
+        final index = nextAlarms.indexWhere(
+          (alarm) => alarm.id == proposal.alarmId,
+        );
+        if (index == -1) {
+          throw StateError('That alarm no longer exists. Please try again.');
+        }
+        final existing = nextAlarms[index];
+        final label = proposal.label?.trim();
+        if (label != null && (label.isEmpty || label.length > 60)) {
+          throw StateError('The alarm label must be 1–60 characters.');
+        }
+        _validateTime(proposal.hour, proposal.minute);
+        final weekdays = proposal.weekdays ?? existing.weekdays;
+        _validateWeekdays(weekdays);
+        final scheduledDate = weekdays.isEmpty
+            ? proposal.scheduledDate ?? existing.scheduledDate
+            : null;
+        if (weekdays.isEmpty && scheduledDate == null) {
+          throw StateError('Choose a date for this one-time alarm.');
+        }
+        _validateFutureOccurrence(
+          weekdays,
+          scheduledDate,
+          proposal.hour ?? existing.time.hour,
+          proposal.minute ?? existing.time.minute,
+          now,
+        );
+        final toneId = proposal.toneId ?? existing.toneId;
+        if (!AlarmTone.tones.any((tone) => tone.id == toneId)) {
+          throw StateError('The selected alarm sound is not available.');
+        }
+        nextAlarms[index] = existing.copyWith(
+          label: label,
+          time: proposal.hour == null && proposal.minute == null
+              ? null
+              : TimeOfDay(
+                  hour: proposal.hour ?? existing.time.hour,
+                  minute: proposal.minute ?? existing.time.minute,
+                ),
+          weekdays: weekdays,
+          scheduledDate: scheduledDate,
+          clearScheduledDate: weekdays.isNotEmpty,
+          enabled: proposal.enabled,
+          toneId: toneId,
+        );
+        break;
+      case 'delete':
+        final beforeDelete = nextAlarms.length;
+        nextAlarms.removeWhere((alarm) => alarm.id == proposal.alarmId);
+        if (nextAlarms.length == beforeDelete) {
+          throw StateError('That alarm no longer exists. Please try again.');
+        }
+        break;
+      default:
+        throw StateError('This assistant response cannot change alarms.');
+    }
+
+    await widget.storageService.saveManualAlarms(nextAlarms);
+    if (mounted) setState(() => _manualAlarms = nextAlarms);
+    await widget.alarmService.scheduleManualAlarms(nextAlarms);
+  }
+
+  void _validateTime(int? hour, int? minute) {
+    if (hour != null && (hour < 0 || hour > 23)) {
+      throw StateError('The alarm hour must be between 0 and 23.');
+    }
+    if (minute != null && (minute < 0 || minute > 59)) {
+      throw StateError('The alarm minute must be between 0 and 59.');
+    }
+  }
+
+  void _validateWeekdays(Set<int> weekdays) {
+    if (weekdays.any((day) => day < 1 || day > 7)) {
+      throw StateError('The repeat days were not valid.');
+    }
+  }
+
+  void _validateFutureOccurrence(
+    Set<int> weekdays,
+    DateTime? scheduledDate,
+    int hour,
+    int minute,
+    DateTime now,
+  ) {
+    if (weekdays.isNotEmpty) return;
+    final date = scheduledDate!;
+    final scheduledAt = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      hour,
+      minute,
+    );
+    if (!scheduledAt.isAfter(now)) {
+      throw StateError('Choose a future time for this one-time alarm.');
+    }
   }
 
   Future<void> _editManualAlarm(ManualAlarm alarm) async {
@@ -474,14 +629,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     const Spacer(),
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: surface,
-                        borderRadius: BorderRadius.circular(14),
+                    IconButton(
+                      tooltip: 'Open voice assistant',
+                      onPressed: _openVoiceAssistant,
+                      icon: Icon(Icons.mic_none_rounded, color: accent),
+                      style: IconButton.styleFrom(
+                        backgroundColor: surface,
+                        minimumSize: const Size(44, 44),
                       ),
-                      child: Icon(Icons.person_rounded, color: accent),
                     ),
                   ],
                 ),

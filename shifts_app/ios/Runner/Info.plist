@@ -68,6 +68,10 @@
 	</array>
 	<key>NSUserNotificationUsageDescription</key>
 	<string>Shift Reminders uses notifications to alert you before each shift and the night before.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>RemindMe uses speech recognition so you can manage alarms with voice commands.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>RemindMe uses the microphone when you tap the voice assistant button.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
