@@ -8,7 +8,12 @@ import android.media.MediaPlayer
 import android.os.Build
 import android.os.Bundle
 import android.app.KeyguardManager
+import android.graphics.BitmapFactory
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.os.PowerManager
@@ -25,6 +30,7 @@ import android.widget.TextClock
 import android.widget.TextView
 import android.widget.Toast
 import io.flutter.embedding.android.FlutterActivity
+import java.util.Calendar
 
 class AlarmActivity : FlutterActivity() {
     private var mediaPlayer: MediaPlayer? = null
@@ -119,29 +125,67 @@ class AlarmActivity : FlutterActivity() {
         taskDate = intent.getStringExtra("taskDate")
         Log.d("RemindMeAlarm", "ACTIVITY opened label=$alarmLabel tone=$toneId")
 
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val isNight = hour >= 18 || hour < 6
+        val isMorning = hour in 6..11
+        val primaryTextColor = if (isNight) 0xFFF8FAFC.toInt() else 0xFF2B1E1A.toInt()
+        val secondaryTextColor = if (isNight) 0xFF94A3B8.toInt() else 0xFF5C4740.toInt()
+        val accentColor = when {
+            isNight -> 0xFF38BDF8.toInt()
+            isMorning -> 0xFFF26A4F.toInt()
+            else -> 0xFFE97835.toInt()
+        }
+        val glassColor = if (isNight) 0x9E0F172A.toInt() else 0xAAFFFFFF.toInt()
+        val rimColor = if (isNight) 0x387DD3FC.toInt() else 0x99F26A4F.toInt()
+        if (isNight) {
+            window.statusBarColor = 0xFF0F172A.toInt()
+            window.navigationBarColor = 0xFF0F172A.toInt()
+        }
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(24), dp(28), dp(24), dp(20))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(
-                    0xFFD4E4F7.toInt(),
-                    0xFFFFD97D.toInt(),
-                    0xFFFFCCB3.toInt(),
-                ),
-            )
+            background = if (isNight) {
+                val sky = BitmapDrawable(
+                    resources,
+                    BitmapFactory.decodeResource(resources, R.drawable.night_sky),
+                ).apply { gravity = Gravity.FILL }
+                LayerDrawable(
+                    arrayOf<Drawable>(
+                        sky,
+                        ColorDrawable(0x660F172A.toInt()),
+                    ),
+                )
+            } else {
+                GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    if (isMorning) {
+                        intArrayOf(
+                            0xFFEAF6FF.toInt(),
+                            0xFFE5F2FC.toInt(),
+                            0xFFD6EAF8.toInt(),
+                        )
+                    } else {
+                        intArrayOf(
+                            0xFFFFF8E8.toInt(),
+                            0xFFFFEFC8.toInt(),
+                            0xFFFFE0A1.toInt(),
+                        )
+                    },
+                )
+            }
         }
 
         val badge = TextView(this).apply {
-            text = "RISE & SHINE"
+            text = if (isNight) "ALARM RINGING" else "RISE & SHINE"
             textSize = 14f
             letterSpacing = 0.08f
             gravity = Gravity.CENTER
-            setTextColor(0xFF2B1E1A.toInt())
+            setTextColor(primaryTextColor)
             setPadding(dp(18), dp(12), dp(18), dp(12))
             background = GradientDrawable().apply {
-                setColor(0xAAFFFFFF.toInt())
+                setColor(glassColor)
+                setStroke(dp(1), rimColor)
                 cornerRadius = dp(20).toFloat()
             }
         }
@@ -156,8 +200,8 @@ class AlarmActivity : FlutterActivity() {
         val timeRing = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(0x66FFFFFF)
-                setStroke(dp(4), 0x99F26A4F.toInt())
+                setColor(glassColor)
+                setStroke(dp(4), rimColor)
             }
         }
         val clock = TextClock(this).apply {
@@ -165,7 +209,7 @@ class AlarmActivity : FlutterActivity() {
             format24Hour = "HH:mm"
             gravity = Gravity.CENTER
             textSize = 40f
-            setTextColor(0xFF2B1E1A.toInt())
+            setTextColor(primaryTextColor)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
         timeRing.addView(
@@ -186,7 +230,7 @@ class AlarmActivity : FlutterActivity() {
             text = alarmLabel
             textSize = 22f
             gravity = Gravity.CENTER
-            setTextColor(0xFF2B1E1A.toInt())
+            setTextColor(primaryTextColor)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
         layout.addView(
@@ -205,7 +249,7 @@ class AlarmActivity : FlutterActivity() {
             }
             textSize = 15f
             gravity = Gravity.CENTER
-            setTextColor(0xFF5C4740.toInt())
+            setTextColor(secondaryTextColor)
         }
         layout.addView(
             instruction,
@@ -219,7 +263,7 @@ class AlarmActivity : FlutterActivity() {
             layout.addView(
                 actionButton(
                     "Start task",
-                    0xFFF26A4F.toInt(),
+                    accentColor,
                     0xFFFFFFFF.toInt(),
                     onClick = { startTask() },
                 ),
@@ -231,9 +275,9 @@ class AlarmActivity : FlutterActivity() {
             layout.addView(
                 actionButton(
                     "Cancel task",
-                    0x88FFFFFF.toInt(),
-                    0xFFD9483B.toInt(),
-                    0xFFF26A4F.toInt(),
+                    glassColor,
+                    if (isNight) accentColor else 0xFFD9483B.toInt(),
+                    accentColor,
                     onClick = { cancelTask() },
                 ),
                 LinearLayout.LayoutParams(
@@ -241,12 +285,12 @@ class AlarmActivity : FlutterActivity() {
                     dp(54),
                 ).apply { bottomMargin = dp(8) },
             )
-            addSnoozeAction(layout, "Snooze task")
+            addSnoozeAction(layout, "Snooze task", secondaryTextColor)
         } else {
             layout.addView(
                 actionButton(
                     "Stop",
-                    0xFFF26A4F.toInt(),
+                    accentColor,
                     0xFFFFFFFF.toInt(),
                     onClick = { stopAlarm() },
                 ),
@@ -255,19 +299,23 @@ class AlarmActivity : FlutterActivity() {
                     dp(56),
                 ).apply { bottomMargin = dp(12) },
             )
-            addSnoozeAction(layout, "Snooze")
+            addSnoozeAction(layout, "Snooze", secondaryTextColor)
         }
         setContentView(layout)
         startLoopingTone()
         startVibration()
     }
 
-    private fun addSnoozeAction(layout: LinearLayout, label: String) {
+    private fun addSnoozeAction(
+        layout: LinearLayout,
+        label: String,
+        textColor: Int,
+    ) {
         val snooze = TextView(this).apply {
             text = "$label 9 min"
             textSize = 15f
             gravity = Gravity.CENTER
-            setTextColor(0xFF5C4740.toInt())
+            setTextColor(textColor)
             setPadding(dp(12), dp(10), dp(12), dp(10))
             setOnClickListener {
                 AlarmScheduler.scheduleSnooze(

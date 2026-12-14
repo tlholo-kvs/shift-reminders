@@ -7,6 +7,7 @@ import 'package:shifts_app/screens/home_screen.dart';
 import 'package:shifts_app/services/alarm_service.dart';
 import 'package:shifts_app/services/storage_service.dart';
 import 'package:shifts_app/theme/app_theme.dart';
+import 'package:shifts_app/widgets/morning_dashboard_components.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -58,9 +59,23 @@ void main() {
       AppDayPeriod.night => 'Good Evening',
     };
     expect(find.text(greeting), findsOneWidget);
-    expect(find.text('CURRENT TIME'), findsOneWidget);
+    final clockFinder = find.byWidgetPredicate((widget) {
+      if (widget is! Text || widget.data == null) return false;
+      return RegExp(r'^\d{2}:\d{2}$').hasMatch(widget.data!) &&
+          widget.textAlign == TextAlign.center;
+    });
+    expect(clockFinder, findsOneWidget);
+    final clock = tester.widget<Text>(clockFinder);
+    expect(clock.style?.fontSize, 34);
+    expect(clock.textAlign, TextAlign.center);
+    expect(
+      find.ancestor(of: clockFinder, matching: find.byType(GlassContainer)),
+      findsNothing,
+    );
     expect(find.text("TODAY'S SCHEDULE"), findsOneWidget);
     expect(find.text('Your alarms'), findsNothing);
+    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.pumpAndSettle();
     final scheduleText = tester.widget<Text>(
       find.textContaining('Morning appointment').last,
     );

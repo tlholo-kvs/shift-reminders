@@ -30,7 +30,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - lib\assets\images\
+    - lib/assets/images/
 
 flutter_launcher_icons:
   android: true

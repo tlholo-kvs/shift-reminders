@@ -14,6 +14,7 @@ import 'screens/alarm_editor_screen.dart';
 import 'models/manual_alarm.dart';
 import 'services/alarm_service.dart';
 import 'services/storage_service.dart';
+import 'widgets/morning_dashboard_components.dart';
 
 class ShiftRemindersApp extends StatefulWidget {
   final AlarmService alarmService;
@@ -226,7 +227,7 @@ class _ShiftRemindersAppState extends State<ShiftRemindersApp>
         final mediaQuery = MediaQuery.of(context);
         return MediaQuery(
           data: mediaQuery.copyWith(alwaysUse24HourFormat: true),
-          child: child ?? const SizedBox.shrink(),
+          child: SunriseBackground(child: child ?? const SizedBox.shrink()),
         );
       },
     );

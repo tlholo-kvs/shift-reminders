@@ -375,19 +375,6 @@ class _AlarmsScreenState extends State<AlarmsScreen> {
               'Your alarms',
               style: TextStyle(fontWeight: FontWeight.w800),
             ),
-            actions: [
-              IconButton(
-                tooltip: 'Excel Sync',
-                onPressed: () =>
-                    context.push('/import').then((_) => _loadData()),
-                icon: const Icon(Icons.table_chart_rounded),
-              ),
-              IconButton(
-                tooltip: 'Add alarm',
-                onPressed: _loading ? null : _addManualAlarm,
-                icon: const Icon(Icons.add_rounded),
-              ),
-            ],
           ),
           body: _loading
               ? const Center(child: CircularProgressIndicator())
@@ -425,17 +412,11 @@ class _AlarmsScreenState extends State<AlarmsScreen> {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                'Add an anytime alarm or import your shifts.',
+                                'Use + below to add an anytime alarm, or add shifts from Home.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   color: colors.onSurfaceVariant,
                                 ),
-                              ),
-                              const SizedBox(height: 16),
-                              FilledButton.icon(
-                                onPressed: _addManualAlarm,
-                                icon: const Icon(Icons.add),
-                                label: const Text('Add alarm'),
                               ),
                             ],
                           ),
@@ -480,9 +461,12 @@ class _AlarmsScreenState extends State<AlarmsScreen> {
                                   categoryManualAlarms.length +
                                   categoryShifts.length;
                               if (count == 0) return const SizedBox.shrink();
-                              final title = category == 'anytime'
-                                  ? 'Wake alarms'
-                                  : '${category[0].toUpperCase()}${category.substring(1)} task alarms';
+                              final title = switch (category) {
+                                'anytime' => 'Wake alarms',
+                                'middle' => 'Middle shift alarms',
+                                _ =>
+                                  '${category[0].toUpperCase()}${category.substring(1)} task alarms',
+                              };
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 8),
                                 child: GlassContainer(

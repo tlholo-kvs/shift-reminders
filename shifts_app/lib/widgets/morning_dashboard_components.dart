@@ -10,6 +10,58 @@ class SunriseBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    if (colors.brightness == Brightness.dark) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(
+            child: Image.asset(
+              'lib/assets/images/night_sky.png',
+              fit: BoxFit.cover,
+            ),
+          ),
+          const Positioned.fill(child: ColoredBox(color: Color(0x660F172A))),
+          Positioned(
+            left: -150,
+            top: -180,
+            width: 460,
+            height: 460,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFF2E1A36).withValues(alpha: 0.62),
+                      const Color(0xFF2E1A36).withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            right: -200,
+            bottom: -180,
+            width: 520,
+            height: 520,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFF1E293B).withValues(alpha: 0.8),
+                      const Color(0xFF1E293B).withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          child,
+        ],
+      );
+    }
+
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -47,9 +99,11 @@ class GlassContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final glassColor = colors.brightness == Brightness.light
-        ? Colors.white
-        : colors.surfaceContainerHighest;
+    final isNight = colors.brightness == Brightness.dark;
+    final glassColor = isNight ? const Color(0xFF0F172A) : Colors.white;
+    final borderColor = isNight
+        ? const Color(0xFF7DD3FC).withValues(alpha: 0.22)
+        : colors.outline.withValues(alpha: 0.65);
     return ClipRRect(
       borderRadius: BorderRadius.circular(borderRadius),
       child: BackdropFilter(
@@ -57,12 +111,9 @@ class GlassContainer extends StatelessWidget {
         child: Container(
           padding: padding,
           decoration: BoxDecoration(
-            color: glassColor.withValues(alpha: opacity),
+            color: glassColor.withValues(alpha: isNight ? 0.62 : opacity),
             borderRadius: BorderRadius.circular(borderRadius),
-            border: Border.all(
-              color: colors.outline.withValues(alpha: 0.65),
-              width: 1.2,
-            ),
+            border: Border.all(color: borderColor, width: isNight ? 1 : 1.2),
           ),
           child: child,
         ),

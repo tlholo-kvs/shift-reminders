@@ -168,7 +168,11 @@ class _DayCalendarScreenState extends State<DayCalendarScreen> {
         _CalendarBlock(
           startMinute: alarmStart,
           endMinute: math.min(alarmStart + 15, _lastHour * 60),
-          title: '${rule.displayName} · Task alarm',
+          title:
+              rule.type == ShiftType.middleShift ||
+                  rule.type == ShiftType.middleShiftWFH
+              ? 'Middle shift alarms'
+              : '${rule.displayName} · Task alarm',
           subtitle:
               'Task alarm · shift starts at ${_clock(rule.shiftStart.hour * 60 + rule.shiftStart.minute)}',
           isAlarm: true,
@@ -677,7 +681,7 @@ class _DayTimeline extends StatelessWidget {
                 left: 5,
                 right: 5,
                 height: math.max(
-                  38,
+                  block.isAlarm ? 44 : 38,
                   (math.min(block.endMinute, lastHour * 60) -
                           math.max(block.startMinute, firstHour * 60)) /
                       60 *
@@ -798,7 +802,8 @@ class _CalendarBlockCard extends StatelessWidget {
                             : null,
                       ),
                     ),
-                    if (!compact && block.subtitle.isNotEmpty) ...[
+                    if ((!compact || block.isAlarm) &&
+                        block.subtitle.isNotEmpty) ...[
                       const SizedBox(height: 3),
                       Text(
                         block.subtitle,
@@ -872,19 +877,17 @@ class _DayTaskEditorDialogState extends State<_DayTaskEditorDialog> {
   void initState() {
     super.initState();
     final existing = widget.existing;
-    final initial = (widget.initialStartMinute ?? 9 * 60).clamp(
-      6 * 60,
-      21 * 60,
-    );
+    final initial = (widget.initialStartMinute ?? 9 * 60).clamp(0, 23 * 60);
     _startTime =
         existing?.startTime ??
         TimeOfDay(hour: initial ~/ 60, minute: initial % 60);
+    final endMinute = math.min(
+      _startTime.hour * 60 + _startTime.minute + 60,
+      23 * 60 + 59,
+    );
     _endTime =
         existing?.endTime ??
-        TimeOfDay(
-          hour: ((_startTime.hour * 60 + _startTime.minute + 60) ~/ 60) % 24,
-          minute: (_startTime.hour * 60 + _startTime.minute + 60) % 60,
-        );
+        TimeOfDay(hour: endMinute ~/ 60, minute: endMinute % 60);
     _activityController = TextEditingController(text: existing?.activity ?? '');
     _categoryController = TextEditingController(
       text: existing?.category ?? 'Personal',

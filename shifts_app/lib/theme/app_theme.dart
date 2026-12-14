@@ -23,14 +23,15 @@ class AppTheme {
 
   static ThemeData get morning => _create(
     brightness: Brightness.light,
-    canvas: const Color(0xFFFFF5E9),
-    surface: const Color(0xFFFFFFFF),
-    surfaceContainer: const Color(0xFFFFEDE1),
-    surfaceContainerHighest: const Color(0xFFFFE2CF),
+    canvas: const Color(0xFFEAF6FF),
+    surface: const Color(0xFFF7FBFF),
+    surfaceContainer: const Color(0xFFE5F2FC),
+    surfaceContainerHighest: const Color(0xFFD6EAF8),
     primary: const Color(0xFFF26A4F),
-    onSurface: const Color(0xFF2B1E1A),
-    onSurfaceVariant: const Color(0xFF5C4740),
-    outline: const Color(0xFFF0CFC0),
+    tertiary: const Color(0xFFF26A4F),
+    onSurface: const Color(0xFF1D2B3A),
+    onSurfaceVariant: const Color(0xFF586A7D),
+    outline: const Color(0xFFCADCEB),
   );
 
   static ThemeData get afternoon => _create(
@@ -40,6 +41,7 @@ class AppTheme {
     surfaceContainer: const Color(0xFFFFEFC8),
     surfaceContainerHighest: const Color(0xFFFFE0A1),
     primary: const Color(0xFFE97835),
+    tertiary: const Color(0xFFE97835),
     onSurface: const Color(0xFF382617),
     onSurfaceVariant: const Color(0xFF71553A),
     outline: const Color(0xFFEBD5AE),
@@ -49,14 +51,15 @@ class AppTheme {
 
   static ThemeData get night => _create(
     brightness: Brightness.dark,
-    canvas: const Color(0xFF0D1014),
-    surface: const Color(0xFF171C22),
-    surfaceContainer: const Color(0xFF20262E),
-    surfaceContainerHighest: const Color(0xFF2C3540),
-    primary: const Color(0xFF526278),
-    onSurface: const Color(0xFFF2F4F7),
-    onSurfaceVariant: const Color(0xFFA0ACBA),
-    outline: const Color(0xFF303944),
+    canvas: const Color(0xFF0F172A),
+    surface: const Color(0xFF1E293B),
+    surfaceContainer: const Color(0xFF1E293B),
+    surfaceContainerHighest: const Color(0xFF334155),
+    primary: const Color(0xFF38BDF8),
+    tertiary: const Color(0xFF7DD3FC),
+    onSurface: const Color(0xFFF8FAFC),
+    onSurfaceVariant: const Color(0xFF94A3B8),
+    outline: const Color(0xFF475569),
   );
 
   static ThemeData _create({
@@ -66,6 +69,7 @@ class AppTheme {
     required Color surfaceContainer,
     required Color surfaceContainerHighest,
     required Color primary,
+    required Color tertiary,
     required Color onSurface,
     required Color onSurfaceVariant,
     required Color outline,
@@ -76,7 +80,7 @@ class AppTheme {
       onPrimary: Colors.white,
       secondary: primary,
       onSecondary: Colors.white,
-      tertiary: surfaceContainerHighest,
+      tertiary: tertiary,
       onTertiary: onSurface,
       error: const Color(0xFFB3261E),
       onError: Colors.white,
@@ -92,9 +96,13 @@ class AppTheme {
       useMaterial3: true,
       brightness: brightness,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: canvas,
+      scaffoldBackgroundColor: brightness == Brightness.dark
+          ? Colors.transparent
+          : canvas,
       appBarTheme: AppBarTheme(
-        backgroundColor: canvas,
+        backgroundColor: brightness == Brightness.dark
+            ? Colors.transparent
+            : canvas,
         foregroundColor: onSurface,
         centerTitle: false,
         elevation: 0,
@@ -144,8 +152,20 @@ class AppTheme {
         foregroundColor: Colors.white,
       ),
       switchTheme: SwitchThemeData(
-        thumbColor: const WidgetStatePropertyAll(Colors.white),
-        trackColor: WidgetStatePropertyAll(surfaceContainerHighest),
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              brightness == Brightness.dark &&
+                  states.contains(WidgetState.selected)
+              ? primary
+              : Colors.white,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              brightness == Brightness.dark &&
+                  states.contains(WidgetState.selected)
+              ? primary.withValues(alpha: 0.45)
+              : surfaceContainerHighest,
+        ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: primary),
     );

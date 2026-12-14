@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shifts_app/theme/app_theme.dart';
 
@@ -23,6 +24,23 @@ void main() {
       );
       expect(AppTheme.periodAt(DateTime(2026, 1, 1, 18)), AppDayPeriod.night);
     });
+  });
+
+  test('night theme uses the twilight palette and Moonlight Cyan accents', () {
+    expect(AppTheme.night.scaffoldBackgroundColor, Colors.transparent);
+    expect(AppTheme.night.colorScheme.surface, const Color(0xFF1E293B));
+    expect(AppTheme.night.colorScheme.primary, const Color(0xFF38BDF8));
+    expect(AppTheme.night.colorScheme.tertiary, const Color(0xFF7DD3FC));
+    expect(AppTheme.night.colorScheme.onSurface, const Color(0xFFF8FAFC));
+    expect(
+      AppTheme.night.colorScheme.onSurfaceVariant,
+      const Color(0xFF94A3B8),
+    );
+  });
+
+  test('morning and afternoon use their distinct reference palettes', () {
+    expect(AppTheme.morning.scaffoldBackgroundColor, const Color(0xFFEAF6FF));
+    expect(AppTheme.afternoon.scaffoldBackgroundColor, const Color(0xFFFFF8E8));
   });
 
   group('AppTheme.isDaytime', () {
