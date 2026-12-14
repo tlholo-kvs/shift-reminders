@@ -34,9 +34,9 @@ object AlarmScheduler {
     }
 
     fun scheduleManualAlarms(context: Context, json: String) {
-        cancelAll(context)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString("manual", json).apply()
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.getString("manual", null)?.let { cancelManualAlarms(context, it) }
+        prefs.edit().putString("manual", json).apply()
         val alarms = JSONArray(json)
         for (i in 0 until alarms.length()) {
             val alarm = alarms.getJSONObject(i)
@@ -82,8 +82,9 @@ object AlarmScheduler {
     }
 
     fun scheduleShiftAlarms(context: Context, json: String) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString("shifts", json).apply()
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.getString("shifts", null)?.let { cancelShiftAlarms(context, it) }
+        prefs.edit().putString("shifts", json).apply()
         val alarms = JSONArray(json)
         for (i in 0 until alarms.length()) {
             val alarm = alarms.getJSONObject(i)
@@ -93,6 +94,8 @@ object AlarmScheduler {
                 alarm.optString("label", "Shift alarm"),
                 alarm.optString("toneId", "mixkit_morning_clock_alarm_1003"),
                 alarm.optString("id", "shift"),
+                alarmType = "task",
+                taskDate = alarm.optString("taskDate"),
             )
         }
     }
@@ -107,13 +110,22 @@ object AlarmScheduler {
         }
     }
 
-    fun scheduleSnooze(context: Context, minutes: Int, label: String, toneId: String) {
+    fun scheduleSnooze(
+        context: Context,
+        minutes: Int,
+        label: String,
+        toneId: String,
+        alarmType: String,
+        taskDate: String?,
+    ) {
         scheduleOnce(
             context,
             System.currentTimeMillis() + minutes * 60_000L,
             label,
             toneId,
             "snooze_${System.currentTimeMillis()}",
+            alarmType,
+            taskDate,
         )
     }
 
@@ -207,12 +219,16 @@ object AlarmScheduler {
         label: String,
         toneId: String,
         idText: String,
+        alarmType: String = "wake",
+        taskDate: String? = null,
     ) {
         if (millis <= System.currentTimeMillis()) return
         val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, AlarmReceiver::class.java).apply {
             putExtra("label", label)
             putExtra("toneId", toneId)
+            putExtra("alarmType", alarmType)
+            taskDate?.let { putExtra("taskDate", it) }
         }
         val requestCode = abs(idText.hashCode())
         rememberRequestCode(context, requestCode)
@@ -232,6 +248,8 @@ object AlarmScheduler {
             val showIntent = Intent(context, AlarmActivity::class.java).apply {
                 putExtra("label", label)
                 putExtra("toneId", toneId)
+                putExtra("alarmType", alarmType)
+                taskDate?.let { putExtra("taskDate", it) }
             }
             val showPending = PendingIntent.getActivity(
                 context,
@@ -244,6 +262,69 @@ object AlarmScheduler {
         } else {
             manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pending)
         }
+    }
+
+    fun cancelTask(context: Context, taskDate: String) {
+        require(taskDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) {
+            "Invalid task date: $taskDate"
+        }
+
+        val nativePrefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val storedAlarms = JSONArray(nativePrefs.getString("shifts", "[]"))
+        val remainingAlarms = JSONArray()
+        val codesToCancel = mutableSetOf<Int>()
+        for (index in 0 until storedAlarms.length()) {
+            val alarm = storedAlarms.getJSONObject(index)
+            if (alarm.optString("taskDate") == taskDate) {
+                val id = alarm.optString("id")
+                if (id.isNotEmpty()) codesToCancel.add(abs(id.hashCode()))
+            } else {
+                remainingAlarms.put(alarm)
+            }
+        }
+
+        val flutterPrefs = context.getSharedPreferences(
+            "FlutterSharedPreferences",
+            Context.MODE_PRIVATE,
+        )
+        val storedShifts = flutterPrefs.getString("flutter.shifts", null)
+        if (storedShifts == null) {
+            Log.w("RemindMeAlarm", "No saved calendar shifts found for $taskDate")
+        }
+        val shifts = JSONArray(storedShifts ?: "[]")
+        val remainingShifts = JSONArray()
+        for (index in 0 until shifts.length()) {
+            val shift = shifts.getJSONObject(index)
+            if (shift.optString("date").take(10) != taskDate) {
+                remainingShifts.put(shift)
+            }
+        }
+
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val storedCodes = nativePrefs.getStringSet("requestCodes", emptySet())
+            ?.toMutableSet() ?: mutableSetOf()
+        for (code in codesToCancel) {
+            val pending = PendingIntent.getBroadcast(
+                context,
+                code,
+                Intent(context, AlarmReceiver::class.java),
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+            )
+            if (pending != null) manager.cancel(pending)
+            storedCodes.remove(code.toString())
+        }
+
+        val nativeSaved = nativePrefs.edit()
+            .putString("shifts", remainingAlarms.toString())
+            .putStringSet("requestCodes", storedCodes)
+            .commit()
+        val flutterSaved = flutterPrefs.edit()
+            .putString("flutter.shifts", remainingShifts.toString())
+            .commit()
+        if (!nativeSaved || !flutterSaved) {
+            throw IllegalStateException("Could not save the cancelled task")
+        }
+        Log.d("RemindMeAlarm", "Cancelled task for $taskDate")
     }
 
     fun cancelAll(context: Context) {
@@ -271,5 +352,53 @@ object AlarmScheduler {
             ?: mutableSetOf()
         codes.add(code.toString())
         prefs.edit().putStringSet("requestCodes", codes).apply()
+    }
+
+    private fun cancelManualAlarms(context: Context, json: String) {
+        val alarms = JSONArray(json)
+        val idTexts = mutableSetOf<String>()
+        for (index in 0 until alarms.length()) {
+            val alarm = alarms.getJSONObject(index)
+            val id = alarm.optString("id", "alarm")
+            val weekdays = alarm.getJSONArray("weekdays")
+            if (weekdays.length() == 0) {
+                idTexts.add("${id}_once")
+            } else {
+                for (dayIndex in 0 until weekdays.length()) {
+                    idTexts.add("${id}_${weekdays.getInt(dayIndex)}")
+                }
+            }
+        }
+        cancelPendingAlarms(context, idTexts)
+    }
+
+    private fun cancelShiftAlarms(context: Context, json: String) {
+        val alarms = JSONArray(json)
+        val idTexts = mutableSetOf<String>()
+        for (index in 0 until alarms.length()) {
+            val id = alarms.getJSONObject(index).optString("id")
+            if (id.isNotEmpty()) idTexts.add(id)
+        }
+        cancelPendingAlarms(context, idTexts)
+    }
+
+    private fun cancelPendingAlarms(context: Context, idTexts: Set<String>) {
+        if (idTexts.isEmpty()) return
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val storedCodes = prefs.getStringSet("requestCodes", emptySet())
+            ?.toMutableSet() ?: mutableSetOf()
+        for (idText in idTexts) {
+            val code = abs(idText.hashCode())
+            val pending = PendingIntent.getBroadcast(
+                context,
+                code,
+                Intent(context, AlarmReceiver::class.java),
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+            )
+            if (pending != null) manager.cancel(pending)
+            storedCodes.remove(code.toString())
+        }
+        prefs.edit().putStringSet("requestCodes", storedCodes).apply()
     }
 }

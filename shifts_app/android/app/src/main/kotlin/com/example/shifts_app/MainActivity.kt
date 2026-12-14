@@ -107,38 +107,38 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
 
-        private fun startTonePreview(toneId: String) {
-            stopTonePreview()
-            val resourceId = resources.getIdentifier(toneId, "raw", packageName)
-            if (resourceId == 0) {
-                throw IllegalArgumentException("Audio resource not found for '$toneId'.")
-            }
-            val player = MediaPlayer.create(this, resourceId)
-                ?: throw IllegalStateException("Could not open audio resource '$toneId'.")
-            player.setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build(),
-            )
-            player.isLooping = true
-            tonePreviewPlayer = player
-            player.start()
-            tonePreviewHandler.postDelayed(stopTonePreviewRunnable, 15_000L)
+    private fun startTonePreview(toneId: String) {
+        stopTonePreview()
+        val resourceId = resources.getIdentifier(toneId, "raw", packageName)
+        if (resourceId == 0) {
+            throw IllegalArgumentException("Audio resource not found for '$toneId'.")
         }
+        val player = MediaPlayer.create(this, resourceId)
+            ?: throw IllegalStateException("Could not open audio resource '$toneId'.")
+        player.setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build(),
+        )
+        player.isLooping = true
+        tonePreviewPlayer = player
+        player.start()
+        tonePreviewHandler.postDelayed(stopTonePreviewRunnable, 15_000L)
+    }
 
-        private fun stopTonePreview() {
-            tonePreviewHandler.removeCallbacks(stopTonePreviewRunnable)
-            val player = tonePreviewPlayer ?: return
-            tonePreviewPlayer = null
-            if (player.isPlaying) player.stop()
-            player.release()
-        }
+    private fun stopTonePreview() {
+        tonePreviewHandler.removeCallbacks(stopTonePreviewRunnable)
+        val player = tonePreviewPlayer ?: return
+        tonePreviewPlayer = null
+        if (player.isPlaying) player.stop()
+        player.release()
+    }
 
-        override fun onStop() {
-            stopTonePreview()
-            super.onStop()
-        }
+    override fun onStop() {
+        stopTonePreview()
+        super.onStop()
     }
 }

@@ -33,6 +33,7 @@ void main() {
 
     expect(find.text('Good Morning'), findsOneWidget);
     expect(find.text("TODAY'S SCHEDULE"), findsOneWidget);
+    expect(find.text('Your alarms'), findsNothing);
     expect(find.text('08:30 AM · Morning appointment'), findsOneWidget);
     expect(find.text('Recurring'), findsOneWidget);
   });

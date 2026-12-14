@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'theme/app_theme.dart';
 import 'screens/home_screen.dart';
+import 'screens/alarms_screen.dart';
 import 'screens/import_screen.dart';
 import 'screens/permissions_screen.dart';
 import 'screens/rules_screen.dart';
@@ -54,6 +55,16 @@ class _ShiftRemindersAppState extends State<ShiftRemindersApp>
         pageBuilder: (context, state) => _buildRoute(
           state,
           ImportScreen(
+            storageService: widget.storageService,
+            alarmService: widget.alarmService,
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/alarms',
+        pageBuilder: (context, state) => _buildRoute(
+          state,
+          AlarmsScreen(
             storageService: widget.storageService,
             alarmService: widget.alarmService,
           ),

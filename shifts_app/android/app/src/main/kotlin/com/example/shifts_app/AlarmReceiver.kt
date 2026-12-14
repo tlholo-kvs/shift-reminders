@@ -27,6 +27,8 @@ class AlarmReceiver : BroadcastReceiver() {
         val label = intent.getStringExtra("label") ?: "Alarm"
         val toneId = intent.getStringExtra("toneId")
             ?: "mixkit_morning_clock_alarm_1003"
+        val alarmType = intent.getStringExtra("alarmType") ?: "wake"
+        val taskDate = intent.getStringExtra("taskDate")
         Log.d("RemindMeAlarm", "RECEIVER fired label=$label tone=$toneId")
         context.getSharedPreferences("remindme_native_alarms", Context.MODE_PRIVATE)
             .edit()
@@ -56,6 +58,8 @@ class AlarmReceiver : BroadcastReceiver() {
             )
             putExtra("label", label)
             putExtra("toneId", toneId)
+            putExtra("alarmType", alarmType)
+            taskDate?.let { putExtra("taskDate", it) }
         }
         try {
             context.startActivity(alarmActivity)

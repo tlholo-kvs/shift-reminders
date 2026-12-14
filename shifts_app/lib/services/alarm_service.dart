@@ -155,6 +155,7 @@ class AlarmService {
               '${rule.displayName} starts at ${_formatTime(rule.shiftStart)}',
           'toneId': toneId,
           'id': 'shift_${shift.date.millisecondsSinceEpoch}',
+          'taskDate': shift.date.toIso8601String().substring(0, 10),
         });
       }
       await _alarmChannel.invokeMethod<void>('scheduleShiftAlarms', {

@@ -23,6 +23,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextClock
 import android.widget.TextView
+import android.widget.Toast
 import io.flutter.embedding.android.FlutterActivity
 
 class AlarmActivity : FlutterActivity() {
@@ -31,6 +32,8 @@ class AlarmActivity : FlutterActivity() {
     private var vibrator: Vibrator? = null
     private var alarmLabel = "Alarm"
     private var toneId = "mixkit_morning_clock_alarm_1003"
+    private var alarmType = "wake"
+    private var taskDate: String? = null
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
@@ -112,6 +115,8 @@ class AlarmActivity : FlutterActivity() {
         alarmLabel = intent.getStringExtra("label") ?: "Alarm"
         toneId = intent.getStringExtra("toneId")
             ?: "mixkit_morning_clock_alarm_1003"
+        alarmType = intent.getStringExtra("alarmType") ?: "wake"
+        taskDate = intent.getStringExtra("taskDate")
         Log.d("RemindMeAlarm", "ACTIVITY opened label=$alarmLabel tone=$toneId")
 
         val layout = LinearLayout(this).apply {
@@ -192,7 +197,11 @@ class AlarmActivity : FlutterActivity() {
         )
 
         val instruction = TextView(this).apply {
-            text = "Your scheduled reminder is ready."
+            text = if (alarmType == "task") {
+                "Your scheduled task is ready."
+            } else {
+                "Your wake-up alarm is ringing."
+            }
             textSize = 15f
             gravity = Gravity.CENTER
             setTextColor(0xFF5C4740.toInt())
@@ -205,39 +214,69 @@ class AlarmActivity : FlutterActivity() {
             ).apply { bottomMargin = dp(22) },
         )
 
-        layout.addView(
-            actionButton(
-                "Start Task",
-                0xFFF26A4F.toInt(),
-                0xFFFFFFFF.toInt(),
-                onClick = { startTask() },
-            ),
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(56),
-            ).apply { bottomMargin = dp(12) },
-        )
-        layout.addView(
-            actionButton(
-                "Cancel Task for Today",
-                0x88FFFFFF.toInt(),
-                0xFFD9483B.toInt(),
-                0xFFF26A4F.toInt(),
-                onClick = { stopAlarm() },
-            ),
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(54),
-            ).apply { bottomMargin = dp(8) },
-        )
+        if (alarmType == "task") {
+            layout.addView(
+                actionButton(
+                    "Start task",
+                    0xFFF26A4F.toInt(),
+                    0xFFFFFFFF.toInt(),
+                    onClick = { startTask() },
+                ),
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(56),
+                ).apply { bottomMargin = dp(12) },
+            )
+            layout.addView(
+                actionButton(
+                    "Cancel task",
+                    0x88FFFFFF.toInt(),
+                    0xFFD9483B.toInt(),
+                    0xFFF26A4F.toInt(),
+                    onClick = { cancelTask() },
+                ),
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(54),
+                ).apply { bottomMargin = dp(8) },
+            )
+            addSnoozeAction(layout, "Snooze task")
+        } else {
+            layout.addView(
+                actionButton(
+                    "Stop",
+                    0xFFF26A4F.toInt(),
+                    0xFFFFFFFF.toInt(),
+                    onClick = { stopAlarm() },
+                ),
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(56),
+                ).apply { bottomMargin = dp(12) },
+            )
+            addSnoozeAction(layout, "Snooze")
+        }
+        setContentView(layout)
+        startLoopingTone()
+        startVibration()
+    }
+
+    private fun addSnoozeAction(layout: LinearLayout, label: String) {
         val snooze = TextView(this).apply {
-            text = "Snooze 9 min"
+            text = "$label 9 min"
             textSize = 15f
             gravity = Gravity.CENTER
             setTextColor(0xFF5C4740.toInt())
             setPadding(dp(12), dp(10), dp(12), dp(10))
             setOnClickListener {
-                AlarmScheduler.scheduleSnooze(applicationContext, 9, alarmLabel, toneId)
+                AlarmScheduler.scheduleSnooze(
+                    applicationContext,
+                    9,
+                    alarmLabel,
+                    toneId,
+                    alarmType,
+                    taskDate,
+                )
                 stopAlarm()
             }
         }
@@ -248,9 +287,31 @@ class AlarmActivity : FlutterActivity() {
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ),
         )
-        setContentView(layout)
-        startLoopingTone()
-        startVibration()
+    }
+
+    private fun cancelTask() {
+        val date = taskDate
+        if (date.isNullOrBlank()) {
+            Toast.makeText(this, "This task cannot be removed from the calendar.", Toast.LENGTH_LONG)
+                .show()
+            return
+        }
+        try {
+            AlarmScheduler.cancelTask(applicationContext, date)
+            stopAlarm()
+        } catch (error: IllegalArgumentException) {
+            showCancelTaskError(error)
+        } catch (error: IllegalStateException) {
+            showCancelTaskError(error)
+        } catch (error: org.json.JSONException) {
+            showCancelTaskError(error)
+        }
+    }
+
+    private fun showCancelTaskError(error: Exception) {
+        Log.e("RemindMeAlarm", "Could not cancel task from calendar", error)
+        Toast.makeText(this, "Could not remove task from calendar.", Toast.LENGTH_LONG)
+            .show()
     }
 
     private fun startTask() {
