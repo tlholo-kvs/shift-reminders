@@ -8,6 +8,7 @@ import '../models/day_task.dart';
 import '../models/manual_alarm.dart';
 import '../models/shift.dart';
 import '../models/shift_rule.dart';
+import '../models/weekly_schedule_item.dart';
 import '../services/alarm_service.dart';
 import '../services/storage_service.dart';
 import '../widgets/morning_dashboard_components.dart';
@@ -34,6 +35,7 @@ class _CalendarBlock {
   final DayTask? task;
   final Shift? shift;
   final bool isAlarm;
+  final bool isRecurring;
 
   const _CalendarBlock({
     required this.startMinute,
@@ -43,6 +45,7 @@ class _CalendarBlock {
     this.task,
     this.shift,
     this.isAlarm = false,
+    this.isRecurring = false,
   });
 }
 
@@ -54,6 +57,7 @@ class _DayCalendarScreenState extends State<DayCalendarScreen> {
   late DateTime _selectedDate;
   DateTime _now = DateTime.now();
   List<DayTask> _tasks = [];
+  List<WeeklyScheduleItem> _weeklySchedule = [];
   List<Shift> _shifts = [];
   List<ShiftRule> _rules = [];
   List<ManualAlarm> _manualAlarms = [];
@@ -86,6 +90,7 @@ class _DayCalendarScreenState extends State<DayCalendarScreen> {
       widget.storageService.loadShifts(),
       widget.storageService.loadRules(),
       widget.storageService.loadManualAlarms(),
+      widget.storageService.loadWeeklySchedule(),
     ]);
     if (!mounted) return;
     setState(() {
@@ -93,6 +98,7 @@ class _DayCalendarScreenState extends State<DayCalendarScreen> {
       _shifts = results[1] as List<Shift>;
       _rules = results[2] as List<ShiftRule>;
       _manualAlarms = results[3] as List<ManualAlarm>;
+      _weeklySchedule = results[4] as List<WeeklyScheduleItem>;
       _now = DateTime.now();
       _loading = false;
     });
@@ -135,6 +141,24 @@ class _DayCalendarScreenState extends State<DayCalendarScreen> {
               ? task.category
               : '${task.category} · ${task.instructions}',
           task: task,
+        ),
+      );
+    }
+
+    for (final item in _weeklySchedule.where(
+      (item) => item.weekday == _selectedDate.weekday,
+    )) {
+      final start = item.startTime.hour * 60 + item.startTime.minute;
+      final end = item.endTime.hour * 60 + item.endTime.minute;
+      blocks.add(
+        _CalendarBlock(
+          startMinute: start,
+          endMinute: end,
+          title: item.activity,
+          isRecurring: true,
+          subtitle: item.instructions.isEmpty
+              ? 'Weekly · ${item.category}'
+              : 'Weekly · ${item.category} · ${item.instructions}',
         ),
       );
     }
@@ -681,7 +705,7 @@ class _DayTimeline extends StatelessWidget {
                 left: 5,
                 right: 5,
                 height: math.max(
-                  block.isAlarm ? 44 : 38,
+                  block.isAlarm || block.isRecurring ? 44 : 38,
                   (math.min(block.endMinute, lastHour * 60) -
                           math.max(block.startMinute, firstHour * 60)) /
                       60 *
@@ -802,7 +826,7 @@ class _CalendarBlockCard extends StatelessWidget {
                             : null,
                       ),
                     ),
-                    if ((!compact || block.isAlarm) &&
+                    if ((!compact || block.isAlarm || block.isRecurring) &&
                         block.subtitle.isNotEmpty) ...[
                       const SizedBox(height: 3),
                       Text(

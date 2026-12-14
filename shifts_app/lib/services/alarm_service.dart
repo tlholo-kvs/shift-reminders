@@ -4,6 +4,7 @@ import 'package:android_intent_plus/android_intent.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:timezone/timezone.dart' as tz;
 import '../models/shift.dart';
 import '../models/shift_rule.dart';
@@ -44,6 +45,36 @@ class AlarmService {
         'The installed app package has no mock-alarm native bridge. Reinstall the latest APK.',
       );
     }
+  }
+
+  Future<void> showTestTaskNotification() async {
+    if (Platform.isAndroid || Platform.isIOS) {
+      final permission = await Permission.notification.request();
+      if (!permission.isGranted) {
+        throw StateError('Notification permission was not granted.');
+      }
+    }
+
+    await _plugin.show(
+      900000,
+      'Task reminder test',
+      'Time to start your test task.',
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'task_reminder_tests',
+          'Task Reminder Tests',
+          channelDescription: 'Test notifications for task reminders',
+          importance: Importance.defaultImportance,
+          priority: Priority.defaultPriority,
+          category: AndroidNotificationCategory.reminder,
+        ),
+        iOS: DarwinNotificationDetails(
+          presentAlert: true,
+          presentBadge: false,
+          presentSound: false,
+        ),
+      ),
+    );
   }
 
   bool get supportsTonePreview => Platform.isAndroid;

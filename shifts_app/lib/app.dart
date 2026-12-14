@@ -7,6 +7,7 @@ import 'screens/home_screen.dart';
 import 'screens/alarms_screen.dart';
 import 'screens/day_calendar_screen.dart';
 import 'screens/import_screen.dart';
+import 'screens/weekly_schedule_import_screen.dart';
 import 'screens/permissions_screen.dart';
 import 'screens/rules_screen.dart';
 import 'screens/category_screen.dart';
@@ -60,6 +61,13 @@ class _ShiftRemindersAppState extends State<ShiftRemindersApp>
             storageService: widget.storageService,
             alarmService: widget.alarmService,
           ),
+        ),
+      ),
+      GoRoute(
+        path: '/import/weekly',
+        pageBuilder: (context, state) => _buildRoute(
+          state,
+          WeeklyScheduleImportScreen(storageService: widget.storageService),
         ),
       ),
       GoRoute(

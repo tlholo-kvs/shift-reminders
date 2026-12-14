@@ -5,6 +5,7 @@ import '../models/shift.dart';
 import '../models/shift_rule.dart';
 import '../models/manual_alarm.dart';
 import '../models/day_task.dart';
+import '../models/weekly_schedule_item.dart';
 
 class StorageService {
   static const _shiftsKey = 'shifts';
@@ -16,6 +17,7 @@ class StorageService {
   static const _quoteIndexKey = 'quoteIndex';
   static const _normalWorkWeekKey = 'normalWorkWeek';
   static const _dayTasksKey = 'dayTasks';
+  static const _weeklyScheduleKey = 'weeklySchedule';
 
   Future<void> saveShifts(List<Shift> shifts) async {
     final prefs = await SharedPreferences.getInstance();
@@ -176,6 +178,32 @@ class StorageService {
     await prefs.setString(
       _dayTasksKey,
       jsonEncode(tasks.map((task) => task.toJson()).toList()),
+    );
+  }
+
+  Future<List<WeeklyScheduleItem>> loadWeeklySchedule() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_weeklyScheduleKey);
+    if (raw == null) return [];
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) {
+      throw const FormatException('Saved weekly schedule must be a list.');
+    }
+    return decoded
+        .whereType<Map>()
+        .map(
+          (item) => WeeklyScheduleItem.fromJson(
+            item.map((key, value) => MapEntry(key.toString(), value)),
+          ),
+        )
+        .toList();
+  }
+
+  Future<void> saveWeeklySchedule(List<WeeklyScheduleItem> items) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _weeklyScheduleKey,
+      jsonEncode(items.map((item) => item.toJson()).toList()),
     );
   }
 }

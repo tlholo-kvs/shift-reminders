@@ -10,6 +10,15 @@ import 'package:shifts_app/theme/app_theme.dart';
 import 'package:shifts_app/widgets/morning_dashboard_components.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class _TestNotificationAlarmService extends AlarmService {
+  bool testTaskNotificationSent = false;
+
+  @override
+  Future<void> showTestTaskNotification() async {
+    testTaskNotificationSent = true;
+  }
+}
+
 void main() {
   testWidgets('a new dashboard entry shows a different quote', (tester) async {
     SharedPreferences.setMockInitialValues({'quoteIndex': 0});
@@ -29,6 +38,26 @@ void main() {
     final nextQuote = tester.widget<Text>(find.textContaining('“')).data;
 
     expect(nextQuote, isNot(firstQuote));
+  });
+
+  testWidgets('dashboard can trigger a task test notification', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final alarmService = _TestNotificationAlarmService();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          storageService: StorageService(),
+          alarmService: alarmService,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Test Task Notification'));
+    await tester.pumpAndSettle();
+
+    expect(alarmService.testTaskNotificationSent, isTrue);
+    expect(find.text('Task test notification sent'), findsOneWidget);
   });
 
   testWidgets('dashboard timeline uses saved alarms for today', (tester) async {

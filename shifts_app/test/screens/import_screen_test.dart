@@ -20,7 +20,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Clear saved Excel information'));
+    final clearButton = find.text('Clear saved Excel information');
+    await tester.ensureVisible(clearButton);
+    await tester.pumpAndSettle();
+    await tester.tap(clearButton);
     await tester.pumpAndSettle();
 
     expect(find.text('Delete saved Excel information?'), findsOneWidget);

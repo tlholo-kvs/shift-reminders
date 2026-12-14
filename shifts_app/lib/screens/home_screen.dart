@@ -280,6 +280,51 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _sendTestTaskNotification() async {
+    try {
+      await widget.alarmService.showTestTaskNotification();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Task test notification sent')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not send test notification: $error')),
+      );
+    }
+  }
+
+  Widget _testActionButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    return GlassContainer(
+      borderRadius: 14,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: InkWell(
+        onTap: onTap,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18, color: colors.primary),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: colors.onSurface,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -356,34 +401,22 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(height: 12),
                       Align(
                         alignment: Alignment.centerRight,
-                        child: GlassContainer(
-                          borderRadius: 14,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          child: InkWell(
-                            onTap: _scheduleTestAlarm,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.notifications_active,
-                                  size: 18,
-                                  color: colors.primary,
-                                ),
-                                SizedBox(width: 6),
-                                Text(
-                                  'Test Alarm',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: colors.onSurface,
-                                  ),
-                                ),
-                              ],
+                        child: Wrap(
+                          alignment: WrapAlignment.end,
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            _testActionButton(
+                              icon: Icons.notifications_active,
+                              label: 'Test Alarm',
+                              onTap: _scheduleTestAlarm,
                             ),
-                          ),
+                            _testActionButton(
+                              icon: Icons.task_alt,
+                              label: 'Test Task Notification',
+                              onTap: _sendTestTaskNotification,
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 20),

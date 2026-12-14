@@ -54,7 +54,14 @@ class _ImportScreenState extends State<ImportScreen> {
       }
 
       final fileName = result.files.first.name.toLowerCase();
-      _setParsedShifts(_parseBytes(bytes, fileName));
+      final shifts = _parseBytes(bytes, fileName);
+      _setParsedShifts(shifts);
+      if (shifts.isEmpty) {
+        _showError(
+          'No dated shift rows found. Import a roster with a date and a '
+          'recognized shift type, such as "Tuesday;15-Dec-26;Middle Shift WFH".',
+        );
+      }
     } catch (e) {
       _showError('Could not parse file — check the format');
     }
@@ -112,7 +119,8 @@ class _ImportScreenState extends State<ImportScreen> {
       _setParsedShifts(shifts);
       if (shifts.isEmpty) {
         throw Exception(
-          'No shifts found. Check that the link is downloadable and the file has Date and Shift columns.',
+          'No dated shift rows found. Check that the file contains a date '
+          'and a recognized shift type.',
         );
       }
     } catch (e) {
@@ -209,17 +217,15 @@ class _ImportScreenState extends State<ImportScreen> {
     final shifts = <Shift>[];
 
     for (final table in excel.tables.values) {
-      for (final row in table.rows) {
-        if (row.length < 3) continue;
-        try {
-          final date = _dateFromCell(row[1]?.value);
-          if (date == null) continue;
-          final typeText = _cellText(row[2]?.value);
-          shifts.add(Shift(date: date, type: ShiftType.fromString(typeText)));
-        } catch (_) {
-          // Skip header rows and malformed rows.
-        }
-      }
+      final rows = table.rows
+          .map(
+            (row) => row.map((cell) {
+              final value = cell?.value;
+              return _dateFromCell(value) ?? _cellText(value);
+            }).toList(),
+          )
+          .toList();
+      shifts.addAll(CsvParser.parseRows(rows));
     }
     return shifts;
   }
@@ -269,6 +275,10 @@ class _ImportScreenState extends State<ImportScreen> {
   }
 
   Future<void> _confirmAndSchedule() async {
+    if (_parsedShifts.isEmpty) {
+      _showError('There are no shifts to schedule.');
+      return;
+    }
     setState(() => _scheduling = true);
     try {
       final rules = await widget.storageService.loadRules();
@@ -437,7 +447,11 @@ class _ImportScreenState extends State<ImportScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Upload a CSV or Excel file containing your alarms',
+                              'Import a dated shift roster, one shift per row. '
+                              'Use a date and a shift type, for example '
+                              '"Tuesday;15-Dec-26;Middle Shift WFH". '
+                              'Comma, semicolon, and tab-separated CSV files '
+                              'are supported.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: colors.onSurfaceVariant,
@@ -461,6 +475,18 @@ class _ImportScreenState extends State<ImportScreen> {
                                   ),
                                 ),
                                 onPressed: _scheduling ? null : _pickFile,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 46,
+                              child: OutlinedButton.icon(
+                                icon: const Icon(Icons.view_week_outlined),
+                                label: const Text('Import Weekly Schedule'),
+                                onPressed: _scheduling
+                                    ? null
+                                    : () => context.push('/import/weekly'),
                               ),
                             ),
                           ],
@@ -542,51 +568,59 @@ class _ImportScreenState extends State<ImportScreen> {
                       ),
                       if (_hasParsed) ...[
                         const SizedBox(height: 16),
-                        Text(
-                          '${_parsedShifts.length} shift(s) found',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 8),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxHeight: 220),
-                          child: ListView.builder(
-                            shrinkWrap: true,
-                            itemCount: _parsedShifts.length,
-                            itemBuilder: (context, index) {
-                              final shift = _parsedShifts[index];
-                              return ListTile(
-                                dense: true,
-                                leading: const Icon(Icons.schedule),
-                                title: Text(
-                                  DateFormat(
-                                    'EEE d MMM yyyy',
-                                  ).format(shift.date),
-                                ),
-                                subtitle: Text(shift.type.displayName),
-                              );
-                            },
+                        if (_parsedShifts.isEmpty)
+                          Text(
+                            'No dated shifts were found. A weekly activity '
+                            'plan is different from a dated shift roster.',
+                            style: TextStyle(color: colors.error),
+                          )
+                        else ...[
+                          Text(
+                            '${_parsedShifts.length} shift(s) found',
+                            style: Theme.of(context).textTheme.titleMedium,
                           ),
-                        ),
-                        const SizedBox(height: 16),
-                        FilledButton(
-                          onPressed: _scheduling ? null : _confirmAndSchedule,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: colors.primary,
-                            minimumSize: const Size.fromHeight(48),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
+                          const SizedBox(height: 8),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxHeight: 220),
+                            child: ListView.builder(
+                              shrinkWrap: true,
+                              itemCount: _parsedShifts.length,
+                              itemBuilder: (context, index) {
+                                final shift = _parsedShifts[index];
+                                return ListTile(
+                                  dense: true,
+                                  leading: const Icon(Icons.schedule),
+                                  title: Text(
+                                    DateFormat(
+                                      'EEE d MMM yyyy',
+                                    ).format(shift.date),
+                                  ),
+                                  subtitle: Text(shift.type.displayName),
+                                );
+                              },
                             ),
                           ),
-                          child: _scheduling
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Text('Confirm & Schedule Alarms'),
-                        ),
+                          const SizedBox(height: 16),
+                          FilledButton(
+                            onPressed: _scheduling ? null : _confirmAndSchedule,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: colors.primary,
+                              minimumSize: const Size.fromHeight(48),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            child: _scheduling
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text('Confirm & Schedule Alarms'),
+                          ),
+                        ],
                       ],
                     ],
                   ),
