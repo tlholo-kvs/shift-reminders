@@ -11,6 +11,8 @@ class AlarmTone {
     AlarmTone('mixkit_scanning_sci_fi_alarm_905', 'Scanning Sci-Fi Alarm'),
     AlarmTone('mixkit_street_public_alarm_997', 'Street Public Alarm'),
     AlarmTone('mixkit_alert_alarm_1005', 'Alert Alarm'),
+    AlarmTone('instrumental', 'Instrumental'),
+    AlarmTone('alarm_song_with_beat', 'Alarm Song with Beat'),
   ];
 
   static AlarmTone find(String id) {

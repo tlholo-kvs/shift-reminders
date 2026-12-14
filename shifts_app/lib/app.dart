@@ -95,11 +95,16 @@ class _ShiftRemindersAppState extends State<ShiftRemindersApp>
         pageBuilder: (context, state) {
           final extra = state.extra;
           final alarm = extra is ManualAlarm ? extra : null;
+          final defaultToneId = AlarmTone.find(
+            state.uri.queryParameters['defaultToneId'] ??
+                'mixkit_morning_clock_alarm_1003',
+          ).id;
           return _buildRoute(
             state,
             AlarmEditorScreen(
               alarm: alarm,
-              defaultToneId: 'mixkit_morning_clock_alarm_1003',
+              defaultToneId: defaultToneId,
+              alarmService: widget.alarmService,
             ),
           );
         },

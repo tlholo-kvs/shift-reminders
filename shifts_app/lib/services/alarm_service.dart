@@ -46,6 +46,22 @@ class AlarmService {
     }
   }
 
+  bool get supportsTonePreview => Platform.isAndroid;
+
+  Future<void> previewAlarmTone(String toneId) async {
+    if (!supportsTonePreview) {
+      throw UnsupportedError('Alarm tone previews are currently Android-only.');
+    }
+    await _alarmChannel.invokeMethod<void>('previewAlarmTone', {
+      'toneId': toneId,
+    });
+  }
+
+  Future<void> stopAlarmTonePreview() async {
+    if (!supportsTonePreview) return;
+    await _alarmChannel.invokeMethod<void>('stopAlarmTonePreview');
+  }
+
   Future<Map<String, dynamic>> getAlarmDebugInfo() async {
     if (!Platform.isAndroid) return const {};
     try {
@@ -111,8 +127,9 @@ class AlarmService {
   Future<void> scheduleAll(
     List<Shift> shifts,
     List<ShiftRule> rules,
-    TimeOfDay nightBefore,
-  ) async {
+    TimeOfDay nightBefore, {
+    String toneId = 'mixkit_morning_clock_alarm_1003',
+  }) async {
     if (Platform.isAndroid) {
       final alarms = <Map<String, dynamic>>[];
       for (final shift in shifts) {
@@ -136,7 +153,7 @@ class AlarmService {
           'millis': scheduledDate.millisecondsSinceEpoch,
           'label':
               '${rule.displayName} starts at ${_formatTime(rule.shiftStart)}',
-          'toneId': 'mixkit_morning_clock_alarm_1003',
+          'toneId': toneId,
           'id': 'shift_${shift.date.millisecondsSinceEpoch}',
         });
       }

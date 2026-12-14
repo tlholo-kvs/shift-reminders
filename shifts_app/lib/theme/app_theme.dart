@@ -5,14 +5,14 @@ class AppTheme {
 
   static ThemeData get light => _create(
     brightness: Brightness.light,
-    canvas: const Color(0xFFF2F4F7),
+    canvas: const Color(0xFFFFF5E9),
     surface: const Color(0xFFFFFFFF),
-    surfaceContainer: const Color(0xFFEBEFF3),
-    surfaceContainerHighest: const Color(0xFFDCE2E9),
-    primary: const Color(0xFF506078),
-    onSurface: const Color(0xFF17212D),
-    onSurfaceVariant: const Color(0xFF637287),
-    outline: const Color(0xFFD4DCE5),
+    surfaceContainer: const Color(0xFFFFEDE1),
+    surfaceContainerHighest: const Color(0xFFFFE2CF),
+    primary: const Color(0xFFF26A4F),
+    onSurface: const Color(0xFF2B1E1A),
+    onSurfaceVariant: const Color(0xFF5C4740),
+    outline: const Color(0xFFF0CFC0),
   );
 
   static ThemeData get dark => _create(

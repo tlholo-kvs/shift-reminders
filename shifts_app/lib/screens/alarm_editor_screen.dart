@@ -2,15 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../models/manual_alarm.dart';
+import '../services/alarm_service.dart';
+import '../widgets/alarm_tone_picker.dart';
 
 class AlarmEditorScreen extends StatefulWidget {
   final ManualAlarm? alarm;
   final String defaultToneId;
+  final AlarmService alarmService;
 
   const AlarmEditorScreen({
     super.key,
     this.alarm,
     this.defaultToneId = 'mixkit_morning_clock_alarm_1003',
+    required this.alarmService,
   });
 
   @override
@@ -318,28 +322,11 @@ class _AlarmEditorScreenState extends State<AlarmEditorScreen> {
               ],
             ),
             const SizedBox(height: 16),
-            _DetailTile(
-              icon: Icons.music_note_outlined,
+            AlarmTonePicker(
               title: 'Sound',
-              trailing: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: _toneId,
-                  dropdownColor: surface,
-                  icon: Icon(
-                    Icons.chevron_right,
-                    color: colors.onSurfaceVariant,
-                  ),
-                  items: [
-                    for (final tone in AlarmTone.tones)
-                      DropdownMenuItem(value: tone.id, child: Text(tone.name)),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() => _toneId = value);
-                    }
-                  },
-                ),
-              ),
+              toneId: _toneId,
+              alarmService: widget.alarmService,
+              onChanged: (toneId) => setState(() => _toneId = toneId),
             ),
             _DetailTile(
               icon: Icons.notifications_active_outlined,

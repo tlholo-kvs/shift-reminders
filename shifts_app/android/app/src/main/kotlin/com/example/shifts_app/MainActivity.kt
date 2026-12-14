@@ -6,11 +6,19 @@ import io.flutter.plugin.common.MethodChannel
 import android.content.Context
 import android.util.Log
 import android.app.AlarmManager
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.provider.Settings
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import java.util.TimeZone
 
 class MainActivity : FlutterActivity() {
+    private var tonePreviewPlayer: MediaPlayer? = null
+    private val tonePreviewHandler = Handler(Looper.getMainLooper())
+    private val stopTonePreviewRunnable = Runnable { stopTonePreview() }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(
@@ -49,6 +57,25 @@ class MainActivity : FlutterActivity() {
                     AlarmScheduler.scheduleMockAlarm(applicationContext, delaySeconds, label, toneId)
                     result.success(null)
                 }
+                "previewAlarmTone" -> {
+                    val toneId = call.argument<String>("toneId")
+                    if (toneId.isNullOrBlank()) {
+                        result.error("invalid_tone", "A tone ID is required.", null)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        startTonePreview(toneId)
+                        result.success(null)
+                    } catch (error: IllegalArgumentException) {
+                        result.error("tone_preview_failed", error.message, null)
+                    } catch (error: IllegalStateException) {
+                        result.error("tone_preview_failed", error.message, null)
+                    }
+                }
+                "stopAlarmTonePreview" -> {
+                    stopTonePreview()
+                    result.success(null)
+                }
                 "canDrawOverOtherApps" -> {
                     result.success(Settings.canDrawOverlays(applicationContext))
                 }
@@ -79,6 +106,39 @@ class MainActivity : FlutterActivity() {
                 }
                 else -> result.notImplemented()
             }
+        }
+
+        private fun startTonePreview(toneId: String) {
+            stopTonePreview()
+            val resourceId = resources.getIdentifier(toneId, "raw", packageName)
+            if (resourceId == 0) {
+                throw IllegalArgumentException("Audio resource not found for '$toneId'.")
+            }
+            val player = MediaPlayer.create(this, resourceId)
+                ?: throw IllegalStateException("Could not open audio resource '$toneId'.")
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build(),
+            )
+            player.isLooping = true
+            tonePreviewPlayer = player
+            player.start()
+            tonePreviewHandler.postDelayed(stopTonePreviewRunnable, 15_000L)
+        }
+
+        private fun stopTonePreview() {
+            tonePreviewHandler.removeCallbacks(stopTonePreviewRunnable)
+            val player = tonePreviewPlayer ?: return
+            tonePreviewPlayer = null
+            if (player.isPlaying) player.stop()
+            player.release()
+        }
+
+        override fun onStop() {
+            stopTonePreview()
+            super.onStop()
         }
     }
 }

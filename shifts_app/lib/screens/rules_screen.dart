@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../models/manual_alarm.dart';
 import '../services/alarm_service.dart';
 import '../services/storage_service.dart';
+import '../widgets/alarm_tone_picker.dart';
 
 class RulesScreen extends StatefulWidget {
   final StorageService storageService;
@@ -60,6 +61,15 @@ class _RulesScreenState extends State<RulesScreen> {
   Future<void> _chooseAlarmTone(String toneId) async {
     setState(() => _alarmToneId = toneId);
     await widget.storageService.saveAlarmTone(toneId);
+    final shifts = await widget.storageService.loadShifts();
+    final rules = await widget.storageService.loadRules();
+    final nightBefore = await widget.storageService.loadNightBefore();
+    await widget.alarmService.scheduleAll(
+      shifts,
+      rules,
+      nightBefore,
+      toneId: toneId,
+    );
     await widget.alarmService.scheduleManualAlarms(_manualAlarms);
   }
 
@@ -71,12 +81,13 @@ class _RulesScreenState extends State<RulesScreen> {
       final existingIndex = _manualAlarms.indexWhere(
         (alarm) => alarm.id == 'normal_8_5',
       );
-      const preset = ManualAlarm(
+      final preset = ManualAlarm(
         id: 'normal_8_5',
         label: 'Normal 8–5',
         time: TimeOfDay(hour: 6, minute: 0),
         weekdays: {1, 2, 3, 4, 5},
         enabled: true,
+        toneId: _alarmToneId,
       );
       setState(() {
         if (existingIndex == -1) {
@@ -97,8 +108,13 @@ class _RulesScreenState extends State<RulesScreen> {
     ManualAlarm? alarm,
     bool returnToAlarms = false,
   ]) async {
+    final defaultToneId = await widget.storageService.loadAlarmTone();
+    if (!mounted) return;
     final result = await context.push<ManualAlarm>(
-      '/alarm/editor',
+      Uri(
+        path: '/alarm/editor',
+        queryParameters: {'defaultToneId': defaultToneId},
+      ).toString(),
       extra: alarm,
     );
     if (result == null) return;
@@ -225,24 +241,11 @@ class _RulesScreenState extends State<RulesScreen> {
                   onTap: () => _editManualAlarm(),
                 ),
                 const Divider(),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _alarmToneId,
-                    decoration: const InputDecoration(
-                      labelText: 'Default alarm tone',
-                    ),
-                    items: [
-                      for (final tone in AlarmTone.tones)
-                        DropdownMenuItem(
-                          value: tone.id,
-                          child: Text(tone.name),
-                        ),
-                    ],
-                    onChanged: (toneId) {
-                      if (toneId != null) _chooseAlarmTone(toneId);
-                    },
-                  ),
+                AlarmTonePicker(
+                  title: 'Default alarm tone',
+                  toneId: _alarmToneId,
+                  alarmService: widget.alarmService,
+                  onChanged: _chooseAlarmTone,
                 ),
                 const Divider(),
                 const Divider(),
