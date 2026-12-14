@@ -67,7 +67,10 @@ class _ShiftRemindersAppState extends State<ShiftRemindersApp>
         path: '/import/weekly',
         pageBuilder: (context, state) => _buildRoute(
           state,
-          WeeklyScheduleImportScreen(storageService: widget.storageService),
+          WeeklyScheduleImportScreen(
+            storageService: widget.storageService,
+            alarmService: widget.alarmService,
+          ),
         ),
       ),
       GoRoute(

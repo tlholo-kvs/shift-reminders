@@ -284,11 +284,14 @@ class _ImportScreenState extends State<ImportScreen> {
       final rules = await widget.storageService.loadRules();
       final nightBefore = await widget.storageService.loadNightBefore();
       final toneId = await widget.storageService.loadAlarmTone();
+      final previouslyScheduledShifts = await widget.storageService
+          .loadShifts();
       await widget.alarmService.scheduleAll(
         _parsedShifts,
         rules,
         nightBefore,
         toneId: toneId,
+        previouslyScheduledShifts: previouslyScheduledShifts,
       );
       await widget.storageService.saveShifts(_parsedShifts);
 

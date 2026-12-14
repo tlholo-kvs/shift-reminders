@@ -304,6 +304,7 @@ class _AlarmsScreenState extends State<AlarmsScreen> {
       _rules,
       nightBefore,
       toneId: toneId,
+      previouslyScheduledShifts: [shift],
     );
   }
 

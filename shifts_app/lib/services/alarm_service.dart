@@ -9,6 +9,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../models/shift.dart';
 import '../models/shift_rule.dart';
 import '../models/manual_alarm.dart';
+import '../models/weekly_schedule_item.dart';
 
 class AlarmService {
   final FlutterLocalNotificationsPlugin _plugin =
@@ -48,31 +49,110 @@ class AlarmService {
   }
 
   Future<void> showTestTaskNotification() async {
-    if (Platform.isAndroid || Platform.isIOS) {
-      final permission = await Permission.notification.request();
-      if (!permission.isGranted) {
-        throw StateError('Notification permission was not granted.');
-      }
-    }
+    await _ensureNotificationPermission();
 
     await _plugin.show(
       900000,
       'Task reminder test',
       'Time to start your test task.',
-      const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'task_reminder_tests',
-          'Task Reminder Tests',
-          channelDescription: 'Test notifications for task reminders',
-          importance: Importance.defaultImportance,
-          priority: Priority.defaultPriority,
-          category: AndroidNotificationCategory.reminder,
-        ),
-        iOS: DarwinNotificationDetails(
-          presentAlert: true,
-          presentBadge: false,
-          presentSound: false,
-        ),
+      _taskNotificationDetails(),
+    );
+  }
+
+  Future<void> replaceWeeklyTaskNotifications(
+    List<WeeklyScheduleItem> previousItems,
+    List<WeeklyScheduleItem> newItems,
+  ) async {
+    await _ensureNotificationPermission();
+    final newIds = newItems.map(_weeklyTaskNotificationId).toSet();
+
+    try {
+      for (final item in newItems) {
+        await _scheduleWeeklyTaskNotification(item);
+      }
+    } catch (error) {
+      for (final item in newItems) {
+        await _plugin.cancel(_weeklyTaskNotificationId(item));
+      }
+      for (final item in previousItems) {
+        await _scheduleWeeklyTaskNotification(item);
+      }
+      rethrow;
+    }
+
+    for (final item in previousItems) {
+      final id = _weeklyTaskNotificationId(item);
+      if (!newIds.contains(id)) await _plugin.cancel(id);
+    }
+  }
+
+  Future<void> _ensureNotificationPermission() async {
+    if (!Platform.isAndroid && !Platform.isIOS) return;
+    final permission = await Permission.notification.request();
+    if (!permission.isGranted) {
+      throw StateError('Notification permission was not granted.');
+    }
+  }
+
+  Future<void> _scheduleWeeklyTaskNotification(WeeklyScheduleItem item) async {
+    final scheduledDate = _nextWeeklyOccurrence(item);
+    await _plugin.zonedSchedule(
+      _weeklyTaskNotificationId(item),
+      item.activity,
+      item.instructions.isEmpty
+          ? 'Your ${item.category} task is starting now.'
+          : item.instructions,
+      scheduledDate,
+      _taskNotificationDetails(),
+      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      uiLocalNotificationDateInterpretation:
+          UILocalNotificationDateInterpretation.absoluteTime,
+      matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+    );
+  }
+
+  tz.TZDateTime _nextWeeklyOccurrence(WeeklyScheduleItem item) {
+    final now = tz.TZDateTime.now(tz.local);
+    for (var daysAhead = 0; daysAhead <= 7; daysAhead++) {
+      final candidate = tz.TZDateTime(
+        tz.local,
+        now.year,
+        now.month,
+        now.day + daysAhead,
+        item.startTime.hour,
+        item.startTime.minute,
+      );
+      if (candidate.weekday == item.weekday && candidate.isAfter(now)) {
+        return candidate;
+      }
+    }
+    throw StateError('Could not find the next weekly task reminder time.');
+  }
+
+  int _weeklyTaskNotificationId(WeeklyScheduleItem item) {
+    var hash = 0x811c9dc5;
+    for (final codeUnit in item.id.codeUnits) {
+      hash = ((hash ^ codeUnit) * 0x01000193) & 0x7fffffff;
+    }
+    return 1000000000 + hash % 1000000000;
+  }
+
+  NotificationDetails _taskNotificationDetails() {
+    return const NotificationDetails(
+      android: AndroidNotificationDetails(
+        'task_reminders',
+        'Task Reminders',
+        channelDescription: 'Notifications when scheduled tasks begin',
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+        category: AndroidNotificationCategory.reminder,
+        sound: RawResourceAndroidNotificationSound('task_notification'),
+      ),
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: false,
+        presentSound: true,
+        sound: 'task_notification.wav',
       ),
     );
   }
@@ -160,6 +240,7 @@ class AlarmService {
     List<ShiftRule> rules,
     TimeOfDay nightBefore, {
     String toneId = 'mixkit_morning_clock_alarm_1003',
+    List<Shift> previouslyScheduledShifts = const [],
   }) async {
     if (Platform.isAndroid) {
       final alarms = <Map<String, dynamic>>[];
@@ -194,7 +275,16 @@ class AlarmService {
       });
     }
     await _clearScheduledNotificationCache();
-    await _plugin.cancelAll();
+    final shiftNotificationIds = <int>{};
+    for (final shift in [...previouslyScheduledShifts, ...shifts]) {
+      shiftNotificationIds.add(
+        (shift.date.millisecondsSinceEpoch ~/ 60000) * 2,
+      );
+    }
+    for (final baseId in shiftNotificationIds) {
+      await _plugin.cancel(baseId);
+      await _plugin.cancel(baseId + 1);
+    }
 
     for (final shift in shifts) {
       if (shift.isPast || shift.type == ShiftType.off) continue;

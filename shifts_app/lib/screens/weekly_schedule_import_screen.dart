@@ -5,14 +5,20 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../models/weekly_schedule_item.dart';
+import '../services/alarm_service.dart';
 import '../services/storage_service.dart';
 import '../services/weekly_schedule_parser.dart';
 import '../widgets/morning_dashboard_components.dart';
 
 class WeeklyScheduleImportScreen extends StatefulWidget {
   final StorageService storageService;
+  final AlarmService alarmService;
 
-  const WeeklyScheduleImportScreen({super.key, required this.storageService});
+  const WeeklyScheduleImportScreen({
+    super.key,
+    required this.storageService,
+    required this.alarmService,
+  });
 
   @override
   State<WeeklyScheduleImportScreen> createState() =>
@@ -107,7 +113,8 @@ class _WeeklyScheduleImportScreenState
         content: const Text(
           'This replaces the previously imported weekly schedule. '
           'Manual Day Calendar tasks and shift alarms will be kept. '
-          'Weekly activities are shown in the calendar and do not create alarms.',
+          'Weekly activities appear in the calendar and send a notification '
+          'with the task sound when they start; they do not create ringing alarms.',
         ),
         actions: [
           TextButton(
@@ -125,13 +132,18 @@ class _WeeklyScheduleImportScreenState
 
     setState(() => _saving = true);
     try {
+      final previousItems = await widget.storageService.loadWeeklySchedule();
+      await widget.alarmService.replaceWeeklyTaskNotifications(
+        previousItems,
+        _items,
+      );
       await widget.storageService.saveWeeklySchedule(_items);
       if (!mounted) return;
       context.go('/day');
     } catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);
-      _showMessage('Could not save the weekly schedule: $error');
+      _showMessage('Could not save the schedule or its notifications: $error');
     }
   }
 
@@ -178,8 +190,8 @@ class _WeeklyScheduleImportScreenState
                 children: [
                   Text(
                     'Import recurring weekday activities from CSV or Excel. '
-                    'These appear in Day Calendar each week and do not '
-                    'schedule alarms.',
+                    'They appear in Day Calendar and send a notification at '
+                    'each start time, but do not ring like alarms.',
                     style: TextStyle(color: colors.onSurfaceVariant),
                   ),
                   const SizedBox(height: 16),
