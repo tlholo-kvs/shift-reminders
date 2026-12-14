@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../models/day_task.dart';
+import '../models/manual_alarm.dart';
 import '../models/shift.dart';
 import '../models/shift_rule.dart';
 import '../services/alarm_service.dart';
@@ -32,6 +33,7 @@ class _CalendarBlock {
   final String subtitle;
   final DayTask? task;
   final Shift? shift;
+  final bool isAlarm;
 
   const _CalendarBlock({
     required this.startMinute,
@@ -40,12 +42,13 @@ class _CalendarBlock {
     required this.subtitle,
     this.task,
     this.shift,
+    this.isAlarm = false,
   });
 }
 
 class _DayCalendarScreenState extends State<DayCalendarScreen> {
-  static const _firstHour = 6;
-  static const _lastHour = 22;
+  static const _firstHour = 0;
+  static const _lastHour = 24;
   static const _hourHeight = 68.0;
 
   late DateTime _selectedDate;
@@ -53,6 +56,7 @@ class _DayCalendarScreenState extends State<DayCalendarScreen> {
   List<DayTask> _tasks = [];
   List<Shift> _shifts = [];
   List<ShiftRule> _rules = [];
+  List<ManualAlarm> _manualAlarms = [];
   bool _loading = true;
   late final AppLifecycleListener _lifecycleListener;
   late final Timer _clockTimer;
@@ -81,12 +85,14 @@ class _DayCalendarScreenState extends State<DayCalendarScreen> {
       widget.storageService.loadDayTasks(),
       widget.storageService.loadShifts(),
       widget.storageService.loadRules(),
+      widget.storageService.loadManualAlarms(),
     ]);
     if (!mounted) return;
     setState(() {
       _tasks = results[0] as List<DayTask>;
       _shifts = results[1] as List<Shift>;
       _rules = results[2] as List<ShiftRule>;
+      _manualAlarms = results[3] as List<ManualAlarm>;
       _now = DateTime.now();
       _loading = false;
     });
@@ -133,6 +139,23 @@ class _DayCalendarScreenState extends State<DayCalendarScreen> {
       );
     }
 
+    for (final alarm in _manualAlarms.where(
+      (alarm) => _alarmOccursOn(alarm, _selectedDate),
+    )) {
+      final start = alarm.time.hour * 60 + alarm.time.minute;
+      blocks.add(
+        _CalendarBlock(
+          startMinute: start,
+          endMinute: math.min(start + 15, _lastHour * 60),
+          title: alarm.label.isEmpty ? 'Wake alarm' : alarm.label,
+          subtitle: alarm.weekdays.isEmpty
+              ? 'One-time wake alarm'
+              : 'Repeating wake alarm',
+          isAlarm: true,
+        ),
+      );
+    }
+
     for (final shift in _shifts.where(
       (shift) =>
           _isSameDate(shift.date, _selectedDate) && shift.type != ShiftType.off,
@@ -140,6 +163,17 @@ class _DayCalendarScreenState extends State<DayCalendarScreen> {
       final rule = _ruleFor(shift);
       if (rule == null) continue;
       final start = rule.shiftStart.hour * 60 + rule.shiftStart.minute;
+      final alarmStart = rule.alarmTime.hour * 60 + rule.alarmTime.minute;
+      blocks.add(
+        _CalendarBlock(
+          startMinute: alarmStart,
+          endMinute: math.min(alarmStart + 15, _lastHour * 60),
+          title: '${rule.displayName} · Task alarm',
+          subtitle:
+              'Task alarm · shift starts at ${_clock(rule.shiftStart.hour * 60 + rule.shiftStart.minute)}',
+          isAlarm: true,
+        ),
+      );
       blocks.add(
         _CalendarBlock(
           startMinute: start,
@@ -153,6 +187,21 @@ class _DayCalendarScreenState extends State<DayCalendarScreen> {
 
     blocks.sort((a, b) => a.startMinute.compareTo(b.startMinute));
     return blocks;
+  }
+
+  bool _alarmOccursOn(ManualAlarm alarm, DateTime date) {
+    if (!alarm.enabled) return false;
+    if (alarm.weekdays.isNotEmpty) {
+      return alarm.weekdays.contains(date.weekday);
+    }
+    return alarm.scheduledDate != null &&
+        _isSameDate(alarm.scheduledDate!, date);
+  }
+
+  String _clock(int minuteOfDay) {
+    final hour = minuteOfDay ~/ 60;
+    final minute = minuteOfDay % 60;
+    return '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
   }
 
   Future<void> _openTaskEditor({int? startMinute, DayTask? existing}) async {
@@ -712,7 +761,9 @@ class _CalendarBlockCard extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final isShift = block.shift != null;
     final task = block.task;
-    final color = isShift
+    final color = block.isAlarm
+        ? colors.primary.withValues(alpha: 0.18)
+        : isShift
         ? colors.surfaceContainerHighest
         : colors.surfaceContainer;
     final duration = block.endMinute - block.startMinute;
