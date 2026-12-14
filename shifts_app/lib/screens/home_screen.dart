@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -42,10 +45,11 @@ class _HomeScreenState extends State<HomeScreen> {
   List<ShiftRule> _rules = [];
   List<ManualAlarm> _manualAlarms = [];
   bool _loading = true;
-  int _selectedNavIndex = 0;
   int _quoteIndex = 0;
-  final GlobalKey _scheduleSectionKey = GlobalKey();
+  bool _quoteReady = false;
   late final AppLifecycleListener _lifecycleListener;
+  late final Timer _clockTimer;
+  DateTime _now = DateTime.now();
 
   static const _quotes = [
     ('A fresh start begins with one small step.', 'Your reminder for today'),
@@ -60,7 +64,21 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _lifecycleListener = AppLifecycleListener(onResume: _loadData);
+    _lifecycleListener = AppLifecycleListener(
+      onResume: () {
+        if (mounted) {
+          setState(() {
+            _now = DateTime.now();
+          });
+        }
+        _chooseNextQuote();
+        _loadData();
+      },
+    );
+    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _now = DateTime.now());
+    });
+    _chooseNextQuote();
     _loadData();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -87,6 +105,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _clockTimer.cancel();
     _lifecycleListener.dispose();
     super.dispose();
   }
@@ -111,6 +130,22 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {
       return null;
     }
+  }
+
+  Future<void> _chooseNextQuote() async {
+    final previous = await widget.storageService.loadQuoteIndex();
+    final next = previous == null || _quotes.length < 2
+        ? Random().nextInt(_quotes.length)
+        : (((previous % _quotes.length) + _quotes.length) % _quotes.length +
+                  1 +
+                  Random().nextInt(_quotes.length - 1)) %
+              _quotes.length;
+    await widget.storageService.saveQuoteIndex(next);
+    if (!mounted) return;
+    setState(() {
+      _quoteIndex = next;
+      _quoteReady = true;
+    });
   }
 
   List<_ScheduleEntry> _todaySchedule() {
@@ -161,17 +196,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
     entries.sort((a, b) => a.time.compareTo(b.time));
     return entries;
-  }
-
-  Future<void> _scrollToSection(GlobalKey key, int index) async {
-    setState(() => _selectedNavIndex = index);
-    final targetContext = key.currentContext;
-    if (targetContext == null) return;
-    await Scrollable.ensureVisible(
-      targetContext,
-      duration: const Duration(milliseconds: 350),
-      curve: Curves.easeInOut,
-    );
   }
 
   Future<void> _saveManualAlarms() async {
@@ -258,20 +282,25 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = AppTheme.light;
+    final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final accent = colors.primary;
     final nextAlarm = _nextAlarm();
     final todaySchedule = _todaySchedule();
     final quote = _quotes[_quoteIndex];
-    final dateLabel = DateFormat('EEEE, MMM d').format(DateTime.now());
+    final dateLabel = DateFormat('EEEE, MMM d').format(_now);
+    final greeting = switch (AppTheme.periodAt(_now)) {
+      AppDayPeriod.morning => 'Good Morning',
+      AppDayPeriod.afternoon => 'Good Afternoon',
+      AppDayPeriod.night => 'Good Evening',
+    };
 
     return Theme(
       data: theme,
       child: SunriseBackground(
         child: Scaffold(
           backgroundColor: Colors.transparent,
-          body: _loading
+          body: _loading || !_quoteReady
               ? const Center(child: CircularProgressIndicator())
               : SafeArea(
                   child: ListView(
@@ -283,20 +312,20 @@ class _HomeScreenState extends State<HomeScreen> {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                'Good Morning',
+                              Text(
+                                greeting,
                                 style: TextStyle(
                                   fontSize: 26,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF2B1E1A),
+                                  color: colors.onSurface,
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 dateLabel,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 14,
-                                  color: Color(0xFF5C4740),
+                                  color: colors.onSurfaceVariant,
                                 ),
                               ),
                             ],
@@ -304,12 +333,53 @@ class _HomeScreenState extends State<HomeScreen> {
                           IconButton(
                             tooltip: 'Settings',
                             onPressed: () => context.go('/rules'),
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.settings_outlined,
-                              color: Color(0xFF5C4740),
+                              color: colors.onSurfaceVariant,
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 12),
+                      GlassContainer(
+                        borderRadius: 18,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 9,
+                              height: 9,
+                              decoration: BoxDecoration(
+                                color: colors.tertiary,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'CURRENT TIME',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.8,
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              DateFormat('HH:mm:ss').format(_now),
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                                color: colors.onSurface,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 12),
                       Align(
@@ -322,13 +392,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           child: InkWell(
                             onTap: _scheduleTestAlarm,
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
                                   Icons.notifications_active,
                                   size: 18,
-                                  color: Color(0xFFF26A4F),
+                                  color: colors.primary,
                                 ),
                                 SizedBox(width: 6),
                                 Text(
@@ -336,7 +406,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
-                                    color: Color(0xFF2B1E1A),
+                                    color: colors.onSurface,
                                   ),
                                 ),
                               ],
@@ -350,9 +420,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.format_quote_rounded,
-                              color: Color(0xFFF26A4F),
+                              color: colors.primary,
                               size: 28,
                             ),
                             const SizedBox(width: 10),
@@ -362,19 +432,19 @@ class _HomeScreenState extends State<HomeScreen> {
                                 children: [
                                   Text(
                                     '“${quote.$1}”',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 14,
                                       fontStyle: FontStyle.italic,
                                       fontWeight: FontWeight.w500,
-                                      color: Color(0xFF2B1E1A),
+                                      color: colors.onSurface,
                                     ),
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
                                     '— ${quote.$2}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
-                                      color: Color(0xFF5C4740),
+                                      color: colors.onSurfaceVariant,
                                     ),
                                   ),
                                 ],
@@ -382,14 +452,11 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             IconButton(
                               tooltip: 'Show another quote',
-                              onPressed: () => setState(
-                                () => _quoteIndex =
-                                    (_quoteIndex + 1) % _quotes.length,
-                              ),
-                              icon: const Icon(
+                              onPressed: () => setState(_chooseNextQuote),
+                              icon: Icon(
                                 Icons.refresh_rounded,
                                 size: 20,
-                                color: Color(0xFF5C4740),
+                                color: colors.onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -405,12 +472,12 @@ class _HomeScreenState extends State<HomeScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Text(
+                                Text(
                                   'Up Next',
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
-                                    color: Color(0xFFF26A4F),
+                                    color: colors.primary,
                                   ),
                                 ),
                                 StatusChip(label: nextAlarm.source),
@@ -420,21 +487,19 @@ class _HomeScreenState extends State<HomeScreen> {
                             Text(
                               nextAlarm.time == null
                                   ? '--:--'
-                                  : DateFormat(
-                                      'hh:mm a',
-                                    ).format(nextAlarm.time!),
-                              style: const TextStyle(
+                                  : DateFormat('HH:mm').format(nextAlarm.time!),
+                              style: TextStyle(
                                 fontSize: 34,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFF2B1E1A),
+                                color: colors.onSurface,
                               ),
                             ),
                             Text(
                               nextAlarm.label,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF2B1E1A),
+                                color: colors.onSurface,
                               ),
                             ),
                           ],
@@ -442,31 +507,30 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 24),
                       Container(
-                        key: _scheduleSectionKey,
                         alignment: Alignment.centerLeft,
-                        child: const Text(
+                        child: Text(
                           "TODAY'S SCHEDULE",
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 1.1,
-                            color: Color(0xFF5C4740),
+                            color: colors.onSurfaceVariant,
                           ),
                         ),
                       ),
                       const SizedBox(height: 12),
                       if (todaySchedule.isEmpty)
-                        const GlassContainer(
-                          padding: EdgeInsets.all(16),
+                        GlassContainer(
+                          padding: const EdgeInsets.all(16),
                           child: Text(
                             'No alarms scheduled for today.',
-                            style: TextStyle(color: Color(0xFF5C4740)),
+                            style: TextStyle(color: colors.onSurfaceVariant),
                           ),
                         )
                       else
                         for (final entry in todaySchedule) ...[
                           ScheduleTimelineCard(
-                            time: DateFormat('hh:mm a').format(entry.time),
+                            time: DateFormat('HH:mm').format(entry.time),
                             title: entry.title,
                             tag: entry.tag,
                           ),
@@ -494,9 +558,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     DashboardNavItem(
                       icon: Icons.calendar_today_rounded,
-                      label: 'Schedule',
-                      selected: _selectedNavIndex == 1,
-                      onTap: () => _scrollToSection(_scheduleSectionKey, 1),
+                      label: 'Day View',
+                      selected: false,
+                      onTap: () => context.push('/day'),
                     ),
                     IconButton.filled(
                       tooltip: 'Add alarm',

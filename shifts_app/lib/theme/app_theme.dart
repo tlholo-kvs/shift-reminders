@@ -1,9 +1,27 @@
 import 'package:flutter/material.dart';
 
-class AppTheme {
-  static bool isDaytime(DateTime time) => time.hour >= 6 && time.hour < 18;
+enum AppDayPeriod { morning, afternoon, night }
 
-  static ThemeData get light => _create(
+class AppTheme {
+  static AppDayPeriod periodAt(DateTime time) {
+    if (time.hour >= 6 && time.hour < 12) return AppDayPeriod.morning;
+    if (time.hour >= 12 && time.hour < 18) return AppDayPeriod.afternoon;
+    return AppDayPeriod.night;
+  }
+
+  static bool isDaytime(DateTime time) => periodAt(time) != AppDayPeriod.night;
+
+  static ThemeData forPeriod(AppDayPeriod period) {
+    return switch (period) {
+      AppDayPeriod.morning => morning,
+      AppDayPeriod.afternoon => afternoon,
+      AppDayPeriod.night => night,
+    };
+  }
+
+  static ThemeData get light => morning;
+
+  static ThemeData get morning => _create(
     brightness: Brightness.light,
     canvas: const Color(0xFFFFF5E9),
     surface: const Color(0xFFFFFFFF),
@@ -15,7 +33,21 @@ class AppTheme {
     outline: const Color(0xFFF0CFC0),
   );
 
-  static ThemeData get dark => _create(
+  static ThemeData get afternoon => _create(
+    brightness: Brightness.light,
+    canvas: const Color(0xFFFFF8E8),
+    surface: const Color(0xFFFFFEF8),
+    surfaceContainer: const Color(0xFFFFEFC8),
+    surfaceContainerHighest: const Color(0xFFFFE0A1),
+    primary: const Color(0xFFE97835),
+    onSurface: const Color(0xFF382617),
+    onSurfaceVariant: const Color(0xFF71553A),
+    outline: const Color(0xFFEBD5AE),
+  );
+
+  static ThemeData get dark => night;
+
+  static ThemeData get night => _create(
     brightness: Brightness.dark,
     canvas: const Color(0xFF0D1014),
     surface: const Color(0xFF171C22),

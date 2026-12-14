@@ -9,13 +9,18 @@ class SunriseBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFD4E4F7), Color(0xFFFFD97D), Color(0xFFFFCCB3)],
-          stops: [0, 0.52, 1],
+          colors: [
+            colors.surfaceContainerHighest,
+            colors.surfaceContainer,
+            colors.surface,
+          ],
+          stops: const [0, 0.52, 1],
         ),
       ),
       child: child,
@@ -41,6 +46,10 @@ class GlassContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final glassColor = colors.brightness == Brightness.light
+        ? Colors.white
+        : colors.surfaceContainerHighest;
     return ClipRRect(
       borderRadius: BorderRadius.circular(borderRadius),
       child: BackdropFilter(
@@ -48,10 +57,10 @@ class GlassContainer extends StatelessWidget {
         child: Container(
           padding: padding,
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: opacity),
+            color: glassColor.withValues(alpha: opacity),
             borderRadius: BorderRadius.circular(borderRadius),
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.65),
+              color: colors.outline.withValues(alpha: 0.65),
               width: 1.2,
             ),
           ),
@@ -70,13 +79,14 @@ class StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isAlert ? const Color(0xFFD9483B) : const Color(0xFF5C4740);
+    final colors = Theme.of(context).colorScheme;
+    final color = isAlert ? colors.error : colors.onSurfaceVariant;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: isAlert
-            ? const Color(0xFFF26A4F).withValues(alpha: 0.2)
-            : Colors.white.withValues(alpha: 0.55),
+            ? colors.error.withValues(alpha: 0.16)
+            : colors.surfaceContainerHighest.withValues(alpha: 0.65),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
@@ -105,6 +115,7 @@ class ScheduleTimelineCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return GlassContainer(
       borderRadius: 16,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -113,8 +124,8 @@ class ScheduleTimelineCard extends StatelessWidget {
           Container(
             width: 8,
             height: 8,
-            decoration: const BoxDecoration(
-              color: Color(0xFFF26A4F),
+            decoration: BoxDecoration(
+              color: colors.primary,
               shape: BoxShape.circle,
             ),
           ),
@@ -122,10 +133,10 @@ class ScheduleTimelineCard extends StatelessWidget {
           Expanded(
             child: Text(
               '$time · $title',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF2B1E1A),
+                color: colors.onSurface,
               ),
             ),
           ),
@@ -152,7 +163,8 @@ class DashboardNavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? const Color(0xFFF26A4F) : const Color(0xFF5C4740);
+    final colors = Theme.of(context).colorScheme;
+    final color = selected ? colors.primary : colors.onSurfaceVariant;
     return Tooltip(
       message: label,
       child: GestureDetector(
@@ -162,7 +174,7 @@ class DashboardNavItem extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
             color: selected
-                ? Colors.white.withValues(alpha: 0.6)
+                ? colors.surface.withValues(alpha: 0.7)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(20),
           ),

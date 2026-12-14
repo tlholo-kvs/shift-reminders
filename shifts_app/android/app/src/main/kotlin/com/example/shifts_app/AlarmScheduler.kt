@@ -118,12 +118,17 @@ object AlarmScheduler {
         alarmType: String,
         taskDate: String?,
     ) {
+        val idText = if (alarmType == "task" && taskDate != null) {
+            "task_snooze_$taskDate"
+        } else {
+            "snooze_${System.currentTimeMillis()}"
+        }
         scheduleOnce(
             context,
             System.currentTimeMillis() + minutes * 60_000L,
             label,
             toneId,
-            "snooze_${System.currentTimeMillis()}",
+            idText,
             alarmType,
             taskDate,
         )
@@ -282,6 +287,7 @@ object AlarmScheduler {
                 remainingAlarms.put(alarm)
             }
         }
+        codesToCancel.add(abs("task_snooze_$taskDate".hashCode()))
 
         val flutterPrefs = context.getSharedPreferences(
             "FlutterSharedPreferences",
@@ -376,8 +382,11 @@ object AlarmScheduler {
         val alarms = JSONArray(json)
         val idTexts = mutableSetOf<String>()
         for (index in 0 until alarms.length()) {
-            val id = alarms.getJSONObject(index).optString("id")
+            val alarm = alarms.getJSONObject(index)
+            val id = alarm.optString("id")
             if (id.isNotEmpty()) idTexts.add(id)
+            val taskDate = alarm.optString("taskDate")
+            if (taskDate.isNotEmpty()) idTexts.add("task_snooze_$taskDate")
         }
         cancelPendingAlarms(context, idTexts)
     }

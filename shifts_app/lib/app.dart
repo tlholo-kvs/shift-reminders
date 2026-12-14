@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'theme/app_theme.dart';
 import 'screens/home_screen.dart';
 import 'screens/alarms_screen.dart';
+import 'screens/day_calendar_screen.dart';
 import 'screens/import_screen.dart';
 import 'screens/permissions_screen.dart';
 import 'screens/rules_screen.dart';
@@ -65,6 +66,16 @@ class _ShiftRemindersAppState extends State<ShiftRemindersApp>
         pageBuilder: (context, state) => _buildRoute(
           state,
           AlarmsScreen(
+            storageService: widget.storageService,
+            alarmService: widget.alarmService,
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/day',
+        pageBuilder: (context, state) => _buildRoute(
+          state,
+          DayCalendarScreen(
             storageService: widget.storageService,
             alarmService: widget.alarmService,
           ),
@@ -157,13 +168,13 @@ class _ShiftRemindersAppState extends State<ShiftRemindersApp>
   }
 
   Timer? _themeTimer;
-  late bool _isDaytime;
+  late AppDayPeriod _dayPeriod;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _isDaytime = AppTheme.isDaytime(DateTime.now());
+    _dayPeriod = AppTheme.periodAt(DateTime.now());
     _scheduleThemeUpdate();
   }
 
@@ -183,16 +194,18 @@ class _ShiftRemindersAppState extends State<ShiftRemindersApp>
   void _scheduleThemeUpdate() {
     _themeTimer?.cancel();
     final now = DateTime.now();
-    final isDaytime = AppTheme.isDaytime(now);
-    if (isDaytime != _isDaytime) {
-      _isDaytime = isDaytime;
+    final dayPeriod = AppTheme.periodAt(now);
+    if (dayPeriod != _dayPeriod) {
+      _dayPeriod = dayPeriod;
       setState(() {});
     }
 
     final nextChange = now.hour < 6
         ? DateTime(now.year, now.month, now.day, 6)
         : now.hour < 18
-        ? DateTime(now.year, now.month, now.day, 18)
+        ? now.hour < 12
+              ? DateTime(now.year, now.month, now.day, 12)
+              : DateTime(now.year, now.month, now.day, 18)
         : DateTime(now.year, now.month, now.day + 1, 6);
     _themeTimer = Timer(nextChange.difference(now), _scheduleThemeUpdate);
   }
@@ -202,9 +215,20 @@ class _ShiftRemindersAppState extends State<ShiftRemindersApp>
     return MaterialApp.router(
       title: 'Shift Reminders',
       routerConfig: _router,
-      themeMode: _isDaytime ? ThemeMode.light : ThemeMode.dark,
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
+      themeMode: _dayPeriod == AppDayPeriod.night
+          ? ThemeMode.dark
+          : ThemeMode.light,
+      theme: AppTheme.forPeriod(
+        _dayPeriod == AppDayPeriod.night ? AppDayPeriod.morning : _dayPeriod,
+      ),
+      darkTheme: AppTheme.night,
+      builder: (context, child) {
+        final mediaQuery = MediaQuery.of(context);
+        return MediaQuery(
+          data: mediaQuery.copyWith(alwaysUse24HourFormat: true),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
     );
   }
 }

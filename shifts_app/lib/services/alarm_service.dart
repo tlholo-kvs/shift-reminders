@@ -255,6 +255,21 @@ class AlarmService {
     return shifts.where((s) => !s.isPast && s.type != ShiftType.off).length;
   }
 
+  Future<void> cancelShiftAlarms(List<Shift> shifts) async {
+    if (Platform.isAndroid) {
+      await _alarmChannel.invokeMethod<void>('scheduleShiftAlarms', {
+        'alarms': jsonEncode(const <Map<String, dynamic>>[]),
+      });
+      return;
+    }
+
+    for (final shift in shifts) {
+      final baseId = (shift.date.millisecondsSinceEpoch ~/ 60000) * 2;
+      await _plugin.cancel(baseId);
+      await _plugin.cancel(baseId + 1);
+    }
+  }
+
   Future<void> scheduleManualAlarms(List<ManualAlarm> alarms) async {
     if (Platform.isAndroid) {
       await _alarmChannel.invokeMethod<void>('scheduleManualAlarms', {

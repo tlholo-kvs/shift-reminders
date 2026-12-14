@@ -6,7 +6,6 @@ import '../models/shift.dart';
 import '../models/shift_rule.dart';
 import '../services/alarm_service.dart';
 import '../services/storage_service.dart';
-import '../theme/app_theme.dart';
 import '../widgets/morning_dashboard_components.dart';
 import '../widgets/shift_tile.dart';
 
@@ -356,7 +355,7 @@ class _AlarmsScreenState extends State<AlarmsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = AppTheme.light;
+    final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
     return Theme(

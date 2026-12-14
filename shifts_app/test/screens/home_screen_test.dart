@@ -6,9 +6,30 @@ import 'package:shifts_app/models/manual_alarm.dart';
 import 'package:shifts_app/screens/home_screen.dart';
 import 'package:shifts_app/services/alarm_service.dart';
 import 'package:shifts_app/services/storage_service.dart';
+import 'package:shifts_app/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('a new dashboard entry shows a different quote', (tester) async {
+    SharedPreferences.setMockInitialValues({'quoteIndex': 0});
+
+    HomeScreen dashboard() => HomeScreen(
+      key: UniqueKey(),
+      storageService: StorageService(),
+      alarmService: AlarmService(),
+    );
+
+    await tester.pumpWidget(MaterialApp(home: dashboard()));
+    await tester.pumpAndSettle();
+    final firstQuote = tester.widget<Text>(find.textContaining('“')).data;
+
+    await tester.pumpWidget(MaterialApp(home: dashboard()));
+    await tester.pumpAndSettle();
+    final nextQuote = tester.widget<Text>(find.textContaining('“')).data;
+
+    expect(nextQuote, isNot(firstQuote));
+  });
+
   testWidgets('dashboard timeline uses saved alarms for today', (tester) async {
     final today = DateTime.now();
     final alarm = ManualAlarm(
@@ -31,10 +52,22 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Good Morning'), findsOneWidget);
+    final greeting = switch (AppTheme.periodAt(today)) {
+      AppDayPeriod.morning => 'Good Morning',
+      AppDayPeriod.afternoon => 'Good Afternoon',
+      AppDayPeriod.night => 'Good Evening',
+    };
+    expect(find.text(greeting), findsOneWidget);
+    expect(find.text('CURRENT TIME'), findsOneWidget);
     expect(find.text("TODAY'S SCHEDULE"), findsOneWidget);
     expect(find.text('Your alarms'), findsNothing);
-    expect(find.text('08:30 AM · Morning appointment'), findsOneWidget);
+    final scheduleText = tester.widget<Text>(
+      find.textContaining('Morning appointment').last,
+    );
+    expect(
+      scheduleText.data,
+      matches(RegExp(r'^\d{2}:\d{2} · Morning appointment$')),
+    );
     expect(find.text('Recurring'), findsOneWidget);
   });
 }

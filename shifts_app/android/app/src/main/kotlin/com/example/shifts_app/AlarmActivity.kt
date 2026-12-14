@@ -161,7 +161,8 @@ class AlarmActivity : FlutterActivity() {
             }
         }
         val clock = TextClock(this).apply {
-            format12Hour = "hh:mm a"
+            format12Hour = "HH:mm"
+            format24Hour = "HH:mm"
             gravity = Gravity.CENTER
             textSize = 40f
             setTextColor(0xFF2B1E1A.toInt())

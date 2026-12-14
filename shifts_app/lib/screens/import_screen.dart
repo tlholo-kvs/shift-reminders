@@ -29,6 +29,7 @@ class _ImportScreenState extends State<ImportScreen> {
   bool _hasParsed = false;
   bool _scheduling = false;
   bool _loadingLink = false;
+  bool _clearingSavedData = false;
   final TextEditingController _linkController = TextEditingController();
 
   @override
@@ -293,7 +294,49 @@ class _ImportScreenState extends State<ImportScreen> {
     }
   }
 
+  Future<void> _clearSavedExcelData() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete saved Excel information?'),
+        content: const Text(
+          'This removes the imported shift schedule and cancels its shift '
+          'alarms. Manual alarms, settings, and Day Calendar tasks will remain.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep data'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _clearingSavedData = true);
+    try {
+      final savedShifts = await widget.storageService.loadShifts();
+      await widget.alarmService.cancelShiftAlarms(savedShifts);
+      await widget.storageService.clearShifts();
+      if (!mounted) return;
+      setState(() => _clearingSavedData = false);
+      _showMessage('Saved Excel schedule and its shift alarms were deleted.');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _clearingSavedData = false);
+      _showError('Could not delete the saved Excel schedule: $error');
+    }
+  }
+
   void _showError(String message) {
+    _showMessage(message);
+  }
+
+  void _showMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
@@ -474,6 +517,28 @@ class _ImportScreenState extends State<ImportScreen> {
                         onPressed: _scheduling || _loadingLink
                             ? null
                             : _importFromLink,
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        icon: _clearingSavedData
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.delete_outline),
+                        label: const Text('Clear saved Excel information'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: colors.error,
+                          side: BorderSide(color: colors.error),
+                          minimumSize: const Size.fromHeight(48),
+                        ),
+                        onPressed:
+                            _scheduling || _loadingLink || _clearingSavedData
+                            ? null
+                            : _clearSavedExcelData,
                       ),
                       if (_hasParsed) ...[
                         const SizedBox(height: 16),

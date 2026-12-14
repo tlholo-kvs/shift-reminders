@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/shift.dart';
 import '../models/shift_rule.dart';
 import '../models/manual_alarm.dart';
+import '../models/day_task.dart';
 
 class StorageService {
   static const _shiftsKey = 'shifts';
@@ -12,12 +13,19 @@ class StorageService {
   static const _onboardedKey = 'onboarded';
   static const _manualAlarmsKey = 'manualAlarms';
   static const _alarmToneKey = 'alarmTone';
+  static const _quoteIndexKey = 'quoteIndex';
   static const _normalWorkWeekKey = 'normalWorkWeek';
+  static const _dayTasksKey = 'dayTasks';
 
   Future<void> saveShifts(List<Shift> shifts) async {
     final prefs = await SharedPreferences.getInstance();
     final encoded = jsonEncode(shifts.map((s) => s.toJson()).toList());
     await prefs.setString(_shiftsKey, encoded);
+  }
+
+  Future<void> clearShifts() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_shiftsKey);
   }
 
   Future<List<Shift>> loadShifts() async {
@@ -125,6 +133,16 @@ class StorageService {
     await prefs.setString(_alarmToneKey, toneId);
   }
 
+  Future<int?> loadQuoteIndex() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(_quoteIndexKey);
+  }
+
+  Future<void> saveQuoteIndex(int index) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_quoteIndexKey, index);
+  }
+
   Future<bool> loadNormalWorkWeek() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_normalWorkWeekKey) ?? false;
@@ -133,5 +151,31 @@ class StorageService {
   Future<void> saveNormalWorkWeek(bool enabled) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_normalWorkWeekKey, enabled);
+  }
+
+  Future<List<DayTask>> loadDayTasks() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_dayTasksKey);
+    if (raw == null) return [];
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) {
+      throw const FormatException('Saved day tasks must be a list.');
+    }
+    return decoded
+        .whereType<Map>()
+        .map(
+          (item) => DayTask.fromJson(
+            item.map((key, value) => MapEntry(key.toString(), value)),
+          ),
+        )
+        .toList();
+  }
+
+  Future<void> saveDayTasks(List<DayTask> tasks) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _dayTasksKey,
+      jsonEncode(tasks.map((task) => task.toJson()).toList()),
+    );
   }
 }
